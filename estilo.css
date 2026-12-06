@@ -1,0 +1,309 @@
+* { box-sizing: border-box; }
+:root { color-scheme: dark; }
+body { margin: 0; font-family: system-ui, sans-serif; background: #161616; overflow: hidden; }
+
+/* Fichas lado a lado, com rolagem horizontal. */
+main { display: flex; align-items: center; gap: 3.75rem; /* cabem o monte e o código de uma ficha */ height: 100vh; height: 100dvh;
+       overflow-x: auto; overflow-y: hidden; outline: none;
+       scroll-snap-type: x mandatory; } /* a ficha atual sempre para no meio */
+
+/* A largura é limitada para a ficha e as tags caberem na altura da tela.
+   --proporcao (largura / altura) é a mesma para todas as fichas. */
+/* Transição entre tags: o conteúdo apaga no fundo escuro e reacende (ease-in). */
+main { opacity: 0; transition: opacity .5s ease-in; }
+main.aceso { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { main { transition: none; } }
+
+article { flex: none; scroll-snap-align: center; --proporcao: 1.5;
+          --largura: min(calc(100vw - 3rem), calc((100vh - 6.5rem) * var(--proporcao)));
+          --faixa: calc(var(--largura) * 0.018 + 10px + 2.5rem); /* altura da área das tags */
+          width: var(--largura); opacity: .33; transition: opacity .3s; }
+article.destaque { opacity: 1; } /* a ficha no meio da tela */
+/* Margens nas pontas para a primeira e a última também poderem ficar no meio. */
+article:first-child { margin-left: calc(50vw - var(--largura) / 2); }
+article:last-child { margin-right: calc(50vw - var(--largura) / 2); }
+img { display: block; width: 100%; height: auto; background: #fff; }
+/* Todas as fichas ocupam exatamente o mesmo formato (6 x 9, ou 3:2), para alinharem.
+   Imagens com outra proporção têm as bordas levemente aparadas, sem distorcer. */
+article img, .fantasma img { aspect-ratio: 3 / 2; object-fit: cover; }
+
+/* Ficha com verso: gira ao ser clicada. */
+.vira { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: pointer; }
+.giro { display: block; position: relative; }
+/* Frente e verso são duas camadas que giram juntas (animação no site.js). */
+.face { display: block; position: relative; backface-visibility: hidden; -webkit-backface-visibility: hidden;
+        will-change: transform; transform: perspective(2500px) rotateY(0deg); }
+.face.verso { position: absolute; inset: 0; transform: perspective(2500px) rotateY(-180deg); }
+.virada .face { transform: perspective(2500px) rotateY(180deg); }
+.virada .face.verso { transform: perspective(2500px) rotateY(0deg); }
+
+/* Triângulo na ponta inferior direita, em gradiente na direção do canto. */
+.face::after { content: ""; position: absolute; right: 0; bottom: 0; width: 12%; aspect-ratio: 1;
+               background: linear-gradient(to bottom right, transparent 50%, #0000000f 50%, #00000066);
+               opacity: 0; transition: opacity .25s; }
+.vira:hover .face::after, .vira:focus-visible .face::after { opacity: 1; }
+@media (hover: none) { .face::after { opacity: 1; } } /* telas de toque não têm "passar o mouse" */
+
+/* Lista horizontal de tags (rola para o lado se não couber). */
+.tags { display: flex; gap: 1.25rem; overflow-x: auto; height: var(--faixa);
+        /* Margem obrigatória entre ficha e tags: 10px livres mesmo abaixo de um monte. */
+        padding: calc(var(--largura) * 0.018 + 10px) 0 4px; }
+.tag { flex: none; font: 400 1.5rem/1.25 "EB Garamond", Garamond, serif;
+       text-decoration: underline; text-underline-offset: .2em; }
+.tag:hover, .tag:focus-visible { font-style: italic; }
+
+/* Ícones dos cantos (acima da barra de rolagem): índice à esquerda, visão de longe à direita. */
+#indice, #longe { position: fixed; bottom: 18px; display: grid; place-items: center; width: 32px; height: 32px;
+                  padding: 0; border: 0; color: #d1d5db; background: #161616cc; cursor: pointer; }
+#indice { left: .75rem; }
+#longe { right: .75rem; } /* mesma distância da borda que o #indice */
+#indice[hidden] { display: none; }
+#longe .aproximar, #longe[aria-pressed="true"] .afastar { display: none; }
+#longe[aria-pressed="true"] .aproximar { display: block; }
+#indice:hover, #indice:focus-visible, #longe:hover, #longe:focus-visible, #longe[aria-pressed="true"] { color: #fff; }
+
+/* Visão de longe: fichas pequenas lado a lado, quebrando em fileiras. */
+main.longe { flex-wrap: wrap; align-content: flex-start; align-items: flex-start; gap: var(--vao-linha, 40px) var(--vao, 16px);
+             padding: 1rem calc(1rem + var(--coluna-vazia, 0px)) 6rem 1rem; overflow-x: hidden; overflow-y: auto; scroll-snap-type: none; scrollbar-gutter: stable; }
+main.longe article { width: var(--mini, clamp(130px, 16vw, 260px)); margin: 0; opacity: 1; cursor: zoom-in; }
+main.longe .vira { cursor: zoom-in; }
+main.longe .face::after { display: none; }
+main.longe .tags { flex-wrap: wrap; align-items: center; gap: 3px; height: auto; padding: calc(4.5% + 8px) 0 0; overflow: visible; } /* o mesmo em todas, para alinhar */
+/* As tags viram quadrados na própria cor (o texto continua disponível para leitores de tela). */
+main.longe .tag { width: 10px; height: 10px; line-height: 0; overflow: hidden; font-size: 0; background: currentColor; text-decoration: none; }
+
+/* Durante o zoom: sem ação do mouse e sem barra de rolagem aparente (o espaço dela é mantido). */
+main.ampliando { pointer-events: none; scrollbar-color: transparent transparent; }
+/* De longe, todas a 80%; só a que está sob o mouse (ou o foco do teclado) acende por inteiro. */
+main.longe article { opacity: .8; }
+main.longe article:hover, main.longe article:has(:focus-visible) { opacity: 1; }
+/* Na animação de embaralhar, todas ficam inteiras. */
+main.longe.redistribuindo article { opacity: 1; transition: none; }
+main.longe.aproximando article:not(.destaque) { opacity: .33; transition: opacity .8s ease-in; }
+main.longe.aproximando article.destaque { opacity: 1; transition: opacity .8s ease-in; }
+main.sem-transicao article { transition: none !important; }
+.morph { position: fixed; pointer-events: none; } /* quadrado virando tag */
+
+/* Código da ficha: só de longe, ao lado dos quadrados e na altura deles. */
+.codigo { display: none; }
+main.longe .codigo { display: block; flex: none; color: #bbb; margin-left: 3px; white-space: nowrap;
+                     font: 300 13px/10px "Iosevka Charon Mono", ui-monospace, monospace; }
+main.longe.aproximando .codigo { opacity: 0; transition: opacity .5s; } /* some durante o zoom in */
+
+/* De longe, os botões de baixo têm o dobro do tamanho e 75% de opacidade, flutuando
+   sobre a grade. Crescem e encolhem no mesmo tempo e ritmo do zoom (ver site.js). */
+#indice, #longe, #indice svg, #longe svg {
+  transition: width .8s cubic-bezier(.4, 0, .2, 1), height .8s cubic-bezier(.4, 0, .2, 1),
+              right .8s cubic-bezier(.4, 0, .2, 1), opacity .8s; }
+#indice.grande, #longe.grande { width: 64px; height: 64px; opacity: .75; background: #161616; }
+#indice.grande svg, #longe.grande svg { width: 48px; height: 48px; }
+/* De longe, a borda da direita é a barra de rolagem (--barra = largura dela). */
+#longe.grande { right: calc(.75rem + var(--barra, 0px)); }
+#indice.ocupado, #longe.ocupado { pointer-events: none; } /* durante o zoom */
+@media (prefers-reduced-motion: reduce) { #indice, #longe, #indice svg, #longe svg { transition: none; } }
+
+/* Durante a redistribuição, só as fichas: tags e códigos somem e depois voltam. */
+main.longe .tags { transition: opacity .35s; }
+main.longe.redistribuindo .tags { opacity: 0; }
+/* Sombra de cada ficha sobre as que estão embaixo, enquanto passam umas pelas outras. */
+main.longe article img { transition: box-shadow .35s; }
+main.longe.redistribuindo article img { box-shadow: 0 0 2px #0006, 3px 6px 16px #0007; }
+
+/* Vinheta da visão de longe: muito suave nos lados, mais forte e mais larga em cima e embaixo. */
+body::after { content: ""; position: fixed; inset: 0; z-index: 500; pointer-events: none; opacity: 0;
+  transition: opacity .8s;
+  background:
+    linear-gradient(to right, #0003, #0000 7%, #0000 93%, #0003),
+    linear-gradient(to bottom, #0009, #0004 9%, #0000 22%, #0000 78%, #0004 91%, #0009); }
+body:has(main.longe:not(.aproximando))::after { opacity: 1; }
+/* Com uma ficha por vez: vinheta só nas laterais. */
+body::before { content: ""; position: fixed; inset: 0; z-index: 500; pointer-events: none; opacity: 0; transition: opacity .8s;
+  background: linear-gradient(to right, #0007, #0003 3%, #0000 9%, #0000 91%, #0003 97%, #0007); }
+body:has(main:not(.longe))::before { opacity: 1; }
+#indice, #longe, .morph { z-index: 600; } /* os botões ficam acima da vinheta */
+#indice.oculto, #longe.oculto { opacity: 0; } /* durante a separação dos montes */
+
+/* Busca: discreta no canto superior direito; abre um campo e a lista de achados. */
+#busca { position: fixed; top: 1.25rem; right: .75rem; z-index: 600; display: grid; grid-template-columns: auto 28px;
+         justify-items: end; color: #bbb; font: 300 13px/1.4 "Iosevka Charon Mono", ui-monospace, monospace;
+         transition: opacity .35s; }
+main.longe ~ #busca { right: calc(.75rem + var(--barra, 0px)); }
+#busca.oculto { opacity: 0; pointer-events: none; }
+/* Som: logo abaixo da lupa, do mesmo tamanho. A lista da busca, quando aberta, passa por cima. */
+#som { position: fixed; top: calc(1.25rem + 34px); right: .75rem; z-index: 590; display: grid; place-items: center;
+       width: 28px; height: 28px; padding: 0; border: 0; color: #d1d5db; background: #161616cc; cursor: pointer; }
+main.longe ~ #som { right: calc(.75rem + var(--barra, 0px)); }
+#som:hover { color: #fff; }
+#som.oculto { opacity: 0; pointer-events: none; }
+#som .mudo, #som[aria-pressed="false"] .ondas { display: none; }
+#som[aria-pressed="false"] .mudo { display: inline; }
+#busca input, #busca button { font: inherit; color: inherit; border: 0; }
+#busca > button { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; background: #161616cc; cursor: pointer; }
+#busca > button:hover { color: #fff; }
+#busca input { width: 0; height: 28px; padding: 0; visibility: hidden; background: #161616f2; outline: none;
+               transition: width .3s ease, padding .3s ease, visibility .3s; }
+#busca.aberta input { width: 13rem; padding: 0 .6rem; visibility: visible; border-bottom: 1px solid #666; }
+#busca ul { grid-column: 1 / -1; width: 100%; min-width: 0; margin: 0; padding: 0; list-style: none;
+            max-height: 70vh; overflow-y: auto; background: #161616f2; }
+#busca li { padding: .2rem .6rem; }
+#busca li > button { width: 100%; padding: 0; background: none; text-align: left; cursor: pointer; }
+#busca li > button:hover, #busca li > button:focus-visible { color: #fff; }
+#busca .tag { font: inherit; font-style: normal; }
+#busca .combinada { color: #bbb; text-decoration: none; white-space: normal; }
+#busca .combinada span { text-decoration: underline; }
+/* Fichas de cena que completam o monte na volta ao índice. */
+.fantasma { position: fixed; pointer-events: none; }
+.fantasma img { box-shadow: 0 0 2px #0006, 3px 6px 16px #0007; }
+
+/* Com uma ficha por vez: código pequeno, de pé, junto à borda direita, rente à base da ficha.
+   (bottom = altura da faixa das tags) */
+main:not(.longe) article { position: relative; }
+/* O código fica sempre por cima, e nos montes ganha uma folga além da última folha e da sombra. */
+main:not(.longe) .codigo { z-index: 3; }
+main:not(.longe) article:has(.monte) .codigo { margin-left: 8px; }
+main:not(.longe) .codigo { display: block; position: absolute; left: calc(100% + var(--sobra, 0%) + 3px); bottom: var(--faixa);
+  writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; color: #bbb;
+  font: 300 11px/1 "Iosevka Charon Mono", ui-monospace, monospace; }
+
+/* Cantos levemente arredondados (o raio vertical é o horizontal vezes a proporção da imagem). */
+article.chanfro img, .fantasma.chanfro img { clip-path: inset(0 round 0.9% / 1.35%); }
+article.chanfro .face::after { border-bottom-right-radius: 7.5% 11.4%; } /* o triângulo (12% da ficha) acompanha o canto */
+/* O recorte esconde a sombra da imagem: no monte, ela é feita pelo contorno. */
+main.longe.redistribuindo article.chanfro { filter: drop-shadow(3px 6px 8px #0007); }
+main.longe article.cortada, main.longe article.cortada * { cursor: default; }
+
+/* Ícone de relações: no canto direito, na altura das tags (só na visão de uma ficha). */
+.elos { position: absolute; right: 0; bottom: .45rem; display: grid; place-items: center; width: 28px; height: 28px;
+        padding: 0; border: 0; background: #161616; color: #bbb; cursor: pointer; }
+.elos:hover, .elos:focus-visible { color: #fff; }
+main.longe .elos { display: none; }
+
+/* Relacionadas: ocupam o lado direito do espaço da ficha, que encolhe para a esquerda. */
+.relacionadas { position: absolute; left: 0; right: 0; top: 0; pointer-events: none; }
+.relacionadas .elo { position: absolute; display: block; padding: 0; border: 0; background: none; cursor: pointer; pointer-events: auto;
+                     transform-origin: 0 0; }
+.relacionadas .elo.maior { z-index: 1; cursor: default; }
+.relacionadas .elo.maior .legenda { display: none; } /* o código dela é o vertical, ao lado */
+/* Seta para abrir a ficha: um botão redondo logo abaixo do canto direito da ficha grande. */
+.relacionadas .ir { position: absolute; z-index: 2; display: grid; place-items: center; width: 46px; height: 46px; padding: 0; border: 0; border-radius: 50%;
+                    background: #2a2a2a; color: #eee;
+                    cursor: pointer; pointer-events: auto; transition: opacity .2s, background-color .2s; }
+.relacionadas .ir:hover, .relacionadas .ir:focus-visible { background: #3a3a3a; color: #fff; }
+.relacionadas .ir.movendo { opacity: 0; pointer-events: none; transition: none; }
+.relacionadas .ir[hidden] { display: none; }
+.relacionadas .ir svg { display: block; width: 24px; height: 24px; }
+article .elo img { display: block; width: 100%; clip-path: none; }
+article .elo.chanfro img { clip-path: inset(0 round 0.9% / 1.35%); }
+.elo .legenda { display: block; padding-top: 4px; color: #bbb; text-align: left; white-space: nowrap; overflow: hidden;
+            font: 300 11px/1 "Iosevka Charon Mono", ui-monospace, monospace; }
+main:not(.longe) article:has(.elos) .tags { margin-right: 36px; } /* as tags não passam por baixo do ícone */
+/* Quadrados das tags junto ao código das relacionadas. */
+.quadrados:not(:empty) { display: inline-flex; gap: 3px; margin-inline-end: 5px; }
+.quadrados i { display: block; width: 9px; height: 9px; }
+.relacionadas.justo .legenda { display: flex; flex-direction: column-reverse; align-items: flex-start; gap: 3px; font-size: 9px; }
+.relacionadas.justo .quadrados { gap: 2px; margin: 0; }
+.relacionadas.justo .quadrados i { width: 7px; height: 7px; }
+/* Durante a troca de lugar, código e quadrados somem e voltam num fade curto. */
+.relacionadas .elo .legenda, article:has(.relacionadas) > .tags .codigo { transition: opacity .2s; }
+.relacionadas .elo.movendo .legenda, article > .tags .codigo.movendo { opacity: 0; transition: none; }
+article.sem-palavras .tags .tag { visibility: hidden; opacity: 0; }
+
+/* Ficha longa: as folhas de baixo aparecem por trás da de cima. */
+.monte { display: block; position: relative; isolation: isolate; }
+.monte .folha { position: absolute; inset: 0; z-index: -1; background: #fff center / cover; box-shadow: 0 0 0 .5px #0006, 1px 2px 5px #0009;
+  filter: brightness(calc(0.93 - var(--fundo) * 0.2));
+  transform: translate(calc(var(--x) * var(--k, 1)), calc(var(--y) * var(--k, 1))) rotate(calc(var(--giro) * var(--k, 1))); }
+/* De longe o monte é ampliado, com mais contraste para as bordas aparecerem.
+   Mudando estes valores, mude também os de morfarMontes() no site.js (transição do zoom). */
+main.longe .monte { --k: 2.3; }
+main.longe .monte .folha { filter: brightness(calc(0.86 - var(--fundo) * 0.28)); box-shadow: 0 0 0 1px #000a, 2px 3px 7px #000c; }
+.relacionadas .elo .monte + .legenda { padding-top: 7px; }
+.chanfro .monte .folha { border-radius: 0.9% / 1.35%; }
+.monte img { position: relative; box-shadow: 0 1px 4px #0007; }
+
+/* Números das páginas, no canto superior esquerdo. */
+/* o topo do primeiro número na mesma altura do topo da lupa */
+#paginas { position: fixed; top: 1.25rem; left: .75rem; z-index: 600; display: flex; flex-direction: column; flex-wrap: wrap;
+           gap: 8px; max-height: calc(100vh - 6rem); }
+#paginas[hidden] { display: none; }
+#paginas button { width: 34px; height: 34px; padding: 0; border: 1px solid #bbb; border-radius: 50%; background: #161616cc;
+                  color: #bbb; cursor: pointer; font: 300 15px/1 "Iosevka Charon Mono", ui-monospace, monospace; }
+#paginas button:hover, #paginas button:focus-visible { color: #fff; border-color: #fff; }
+#paginas button[aria-current="true"] { background: #bbb; border-color: #bbb; color: #161616; }
+body:has(main.longe) #paginas, body:has(article.sem-palavras) #paginas { display: none; }
+
+/* Abertura escura, que some ao primeiro clique. */
+#entrada { position: fixed; inset: 0; z-index: 1000; width: 100%; padding: 0; border: 0; background: #161616; color: #777;
+           font: 300 13px/1 "Iosevka Charon Mono", ui-monospace, monospace; cursor: pointer; transition: opacity .9s ease-in; }
+#entrada:hover, #entrada:focus-visible { color: #bbb; outline: none; }
+#entrada.saindo { opacity: 0; pointer-events: none; }
+
+/* Nada se seleciona nem ganha a caixa azul do navegador (foco, toque ou arrasto). */
+*, *::before, *::after { -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+*:focus, *:focus-visible { outline: none !important; }
+img { -webkit-user-drag: none; }
+::selection { background: transparent; }
+input, textarea { -webkit-user-select: text; user-select: text; }
+input::selection { background: #555; color: #eee; } /* no campo de busca, a seleção é cinza */
+
+/* Marca da tag aberta, centrada na vertical. De perto: só o quadrado, encostado na borda esquerda.
+   De longe: o nome e o quadrado, encostados na borda direita, parados enquanto a grade rola. */
+#tag-aberta { position: fixed; left: 0; top: 50%; transform: translateY(-50%); z-index: 590;
+              display: grid; gap: 6px; transition: opacity .5s; pointer-events: none; }
+#tag-aberta div { display: flex; align-items: center; justify-content: flex-end; }
+#tag-aberta span { display: none; }
+/* o lado vai da borda da tela até o lado direito do desenho do botão de índice (0,75rem + 26px) */
+#tag-aberta i { width: calc(.75rem + 26px); height: calc(.75rem + 26px); background: var(--cor); }
+/* De longe: a cor vai do fim de cada nome até a borda direita. Os nomes começam na mesma coluna;
+   o mais longo fica com o menor trecho de cor (da borda até o lado esquerdo do botão de zoom). */
+main.longe ~ #tag-aberta { left: auto; right: var(--borda, 0px); }
+/* Duas colunas em cada linha: o nome, começando sempre à esquerda, e a cor, que ocupa o resto.
+   (Com flex, o Firefox não esticava a cor.) O trecho mínimo dela vai até o lado esquerdo do
+   botão de zoom, haja ou não barra de rolagem. */
+main.longe ~ #tag-aberta div { display: grid; grid-template-columns: max-content 1fr; justify-content: stretch; width: 100%; }
+main.longe ~ #tag-aberta i { width: auto; min-width: calc(64px + .75rem + var(--barra, 0px) - var(--borda, 0px)); height: 64px; }
+main.longe ~ #tag-aberta span { display: block; align-self: stretch; padding: 0 .6rem; background: #161616e6; color: var(--cor);
+                                font: 400 1.5rem/64px "EB Garamond", Garamond, serif; white-space: nowrap; }
+/* Some enquanto as fichas se movem (troca de tag, embaralhar e zoom). */
+main:not(.aceso) ~ #tag-aberta, main.ampliando ~ #tag-aberta { opacity: 0; transition: none; }
+
+/* Ficha de origem, quando não é a grande: linha tracejada branca a 4 px da imagem, girando.
+   A linha tem 1,5 px; o retângulo passa a 4,75 px da borda, o que deixa 4 px livres.
+   Só liga depois que a ficha termina de encolher (enquanto se move ela tem a classe "movendo"). */
+.relacionadas .contorno { display: none; position: absolute; left: 0; top: 0; width: 100%; aspect-ratio: 3 / 2; z-index: 2; pointer-events: none; }
+.relacionadas .elo.raiz:not(.maior) .contorno { display: block; }
+.relacionadas .contorno svg { position: absolute; left: -4.75px; top: -4.75px; width: calc(100% + 9.5px); height: calc(100% + 9.5px); overflow: visible; }
+.relacionadas .contorno rect { fill: none; stroke: #fff; stroke-width: 1.5px; stroke-dasharray: 6 5; animation: contorno-gira .7s linear infinite; }
+.relacionadas .chanfro .contorno rect { rx: 5px; }
+.relacionadas .elo.raiz.movendo .contorno { display: none; }
+.relacionadas .elo.raiz:not(.maior) .legenda { padding-top: 9px; } /* o código fica abaixo do tracejado */
+@keyframes contorno-gira { to { stroke-dashoffset: -11px; } }
+@media (prefers-reduced-motion: reduce) { .relacionadas .contorno rect { animation: none; } }
+
+/* Ficha de origem: miniatura e botão de voltar, fixos no canto esquerdo, acima do botão do índice.
+   Fica na margem esquerda; a largura se reduz em telas estreitas, para não passar sobre ela. Só o botão recebe cliques. */
+#origem { position: fixed; left: .75rem; bottom: calc(18px + 32px + 70px); z-index: 600; display: grid; justify-items: start; gap: 12px;
+          --largura: min(calc(100vw - 3rem), calc((100vh - 6.5rem) * 1.5));
+          --lado: clamp(72px, calc((100vw - var(--largura)) / 2 - 1.75rem), 200px);
+          pointer-events: none; }
+#origem[hidden], main.longe ~ #origem { display: none; }
+#origem.entra { animation: origem-entra .4s cubic-bezier(.4, 0, .2, 1) both; }
+@keyframes origem-entra { from { opacity: 0; transform: translateX(-12px); } }
+#origem .miniatura { position: relative; display: block; width: var(--lado); aspect-ratio: 3 / 2; }
+#origem img { width: 100%; aspect-ratio: 3 / 2; object-fit: cover; }
+#origem .miniatura.chanfro img { clip-path: inset(0 round 0.9% / 1.35%); }
+/* Tracejado branco girando, a 3 px da imagem (mesmo desenho das relacionadas). */
+#origem .contorno { position: absolute; inset: 0; }
+#origem .contorno svg { position: absolute; left: -4px; top: -4px; width: calc(100% + 8px); height: calc(100% + 8px); overflow: visible; }
+#origem .contorno rect { fill: none; stroke: #fff; stroke-width: 1px; stroke-dasharray: 4 3.5; animation: contorno-gira-pequeno .7s linear infinite; }
+#origem .chanfro .contorno rect { rx: 3px; }
+@keyframes contorno-gira-pequeno { to { stroke-dashoffset: -7.5px; } }
+#origem button { display: grid; place-items: center; width: 40px; height: 40px; margin-left: calc(var(--lado) / 2 - 20px); padding: 0; border: 0; border-radius: 50%;
+                 background: #2a2a2a; color: #eee; cursor: pointer; pointer-events: auto; transition: background-color .2s; }
+#origem button:hover, #origem button:focus-visible { background: #3a3a3a; color: #fff; }
+@media (prefers-reduced-motion: reduce) { #origem .contorno rect, #origem.entra { animation: none; } }
+
+/* Visão isolada de uma ficha: as outras ficam escondidas (só a ficha e a miniatura da origem à mostra). */
+main.isolado article:not(.destaque) { visibility: hidden; opacity: 0; } /* ao sair, o fade de opacity das fichas as traz de volta */
+/* Na ficha isolada o botão de zoom some. */
+body:has(main.isolado) #longe { display: none; }

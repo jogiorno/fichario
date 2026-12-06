@@ -1,0 +1,7 @@
+[
+  { "id": "pesquisa", "nome": "pesquisa", "cor": "#60a5fa" },
+  { "id": "leitura",  "nome": "leitura",  "cor": "#4ade80" },
+  { "id": "ideia",    "nome": "ideia",    "cor": "#facc15" },
+  { "id": "oficina",  "nome": "oficina",  "cor": "#f87171" },
+  { "id": "rascunho", "nome": "rascunho", "cor": "#d1d5db" }
+]

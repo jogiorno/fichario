@@ -1,0 +1,43 @@
+Sons do site.
+
+Originais de Kenney (www.kenney.nl), licença CC0 (domínio público):
+- RPG Audio (https://opengameart.org/content/50-rpg-sound-effects): bookFlip1, 2 e 3 -> pagina-1, 2 e 3
+- Casino Audio (https://opengameart.org/content/54-casino-sound-effects-cards-dice-chips):
+  card-shuffle -> embaralhar; card-fan-1 -> espalhar
+
+Tratamento aplicado: silêncio aparado, sustain e release encurtados, bitcrush (4 bits, cerca de
+4,4 kHz), modulação de frequência (23 a 46 Hz, profundidade de 8% a 11%), mono, 22,05 kHz.
+
+No site, as cartas são tocadas a 65% da velocidade (GRAVE, em site.js), o que baixa o tom; os de
+página com bitcrush, a cerca de 135%, o que os deixa agudos.
+
+pagina-original-2 e 3: bookFlip2 e 3 sem tratamento (só silêncio aparado e volume igualado),
+tocados a 82% da velocidade (um pouco mais graves) junto com os tratados. Tudo passa por um compressor comum (site.js).
+
+Os três de página ganharam ataque suave (28 ms) e release longo (cauda de cerca de 0,9 s no arquivo).
+
+baixo-re.wav: ré (D2) de contrabaixo elétrico tocado com os dedos, do banco "Finger Bass YR" (Andrea Biasior),
+FreePats, domínio público (CC0 1.0). https://freepats.zenvoid.org/ElectricGuitar/clean-electric-bass.html
+Recortado em 1,4 s, mono 16 bits.
+
+bumbo.wav: de "kick - snares on - 5.wav", arquivo colocado na pasta pelo responsável do site (origem e licença
+a confirmar). Aqui: mono, 16 bits, silêncio das pontas aparado e volume igualado; timbre sem alteração.
+  No site, a 75% da velocidade ao afastar.
+
+hihat.wav: de "hihat - close - 4.wav", arquivo colocado na pasta pelo responsável do site (origem e licença
+a confirmar). Aqui: mono, 16 bits, silêncio das pontas aparado, cortado em 0,5 s (o som tem 0,21 s) e volume igualado ao do bumbo.
+  Toca só ao aproximar (zoom-in), junto do bumbo.
+
+snare.wav: de "xstick - snares off - 2.wav" (caixa em aro, "cross stick"), colocado na pasta pelo responsável do site
+(origem e licença a confirmar). Mono, 16 bits, silêncio aparado, cortado em 0,4 s. Toca baixo, junto do clique entre fichas.
+
+ride.wav: de "flat ride - 1.wav", colocado na pasta pelo responsável do site (origem e licença a confirmar). Mono, 16 bits,
+silêncio das pontas aparado, inteiro (fecho final de 0,1 s) e volume igualado ao do bumbo. Toca ao clicar na seta que leva
+a uma ficha relacionada, 5 semitons acima (velocidade 1,335).
+
+virada.wav: de "turn off snares 1.wav", colocado na pasta pelo responsável do site (origem e licença a confirmar). Mono,
+16 bits, silêncio das pontas aparado e volume igualado ao do bumbo. Toca ao clicar no botão do índice (canto inferior esquerdo).
+
+ligar.wav: de "turn snare on 2.wav", colocado na pasta pelo responsável do site (origem e licença a confirmar). Mono, 16 bits,
+silêncio das pontas aparado e volume igualado ao do bumbo. Toca ao clicar no botão do índice na visão de longe (zoom out);
+na visão de uma ficha, o botão toca virada.wav.
