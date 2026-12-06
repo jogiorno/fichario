@@ -347,14 +347,20 @@ function fecharRelacoes(imediato) {
 }
 
 // Prato de condução gravado (sons/LEIA.txt), inteiro e 5 semitons acima, ao clicar na seta que leva a uma relacionada.
-// Na seta para a esquerda (voltar), o mesmo prato de trás para a frente.
+// Na seta para a esquerda (voltar), o começo do mesmo prato (1,6 s) de trás para a frente, tocado mais
+// rápido: dura 0,8 s e cresce até a batida.
 let rideReverso = null;
 function reverso() {
   if (rideReverso) return rideReverso;
   const original = amostras.get("ride");
-  rideReverso = audio.createBuffer(original.numberOfChannels, original.length, original.sampleRate);
-  for (let canal = 0; canal < original.numberOfChannels; canal++)
-    rideReverso.getChannelData(canal).set(original.getChannelData(canal).slice().reverse());
+  const quantas = Math.min(original.length, Math.round(original.sampleRate * 1.6));
+  const entrada = Math.round(original.sampleRate * 0.3); // fade de entrada, para o corte não estalar
+  rideReverso = audio.createBuffer(original.numberOfChannels, quantas, original.sampleRate);
+  for (let canal = 0; canal < original.numberOfChannels; canal++) {
+    const dados = original.getChannelData(canal).slice(0, quantas).reverse();
+    for (let i = 0; i < entrada; i++) dados[i] *= i / entrada;
+    rideReverso.getChannelData(canal).set(dados);
+  }
   return rideReverso;
 }
 function somDaSeta(voltando) {
@@ -362,7 +368,7 @@ function somDaSeta(voltando) {
   const prato = audio.createBufferSource();
   const nivel = audio.createGain();
   prato.buffer = voltando ? reverso() : amostras.get("ride");
-  prato.playbackRate.value = 2 ** (5 / 12);
+  prato.playbackRate.value = voltando ? 2 : 2 ** (5 / 12);
   nivel.gain.value = 0.15;
   prato.connect(nivel).connect(mestre);
   prato.start();

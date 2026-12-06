@@ -34,7 +34,7 @@ snare.wav: de "xstick - snares off - 2.wav" (caixa em aro, "cross stick"), coloc
 ride.wav: de "flat ride - 1.wav", colocado na pasta pelo responsável do site (origem e licença a confirmar). Mono, 16 bits,
 silêncio das pontas aparado, inteiro (fecho final de 0,1 s) e volume igualado ao do bumbo. Toca ao clicar na seta que leva
 a uma ficha relacionada, 5 semitons acima (velocidade 1,335).
-Na seta para a esquerda (voltar da ficha isolada), o mesmo som de trás para a frente (invertido no site.js).
+Na seta para a esquerda (voltar da ficha isolada), o primeiro 1,6 s do som de trás para a frente (invertido no site.js), no dobro da velocidade: dura 0,8 s.
 
 virada.wav: de "turn off snares 1.wav", colocado na pasta pelo responsável do site (origem e licença a confirmar). Mono,
 16 bits, silêncio das pontas aparado e volume igualado ao do bumbo. Toca ao clicar no botão do índice (canto inferior esquerdo).
