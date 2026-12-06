@@ -252,7 +252,7 @@ function abrirRelacoes(id, ficha) {
     if (isolada) isolar(destino);
   };
   seta.addEventListener("click", () => {
-    somDaSeta();
+    somDaSeta(false);
     seguir(true);
   });
 
@@ -347,11 +347,21 @@ function fecharRelacoes(imediato) {
 }
 
 // Prato de condução gravado (sons/LEIA.txt), inteiro e 5 semitons acima, ao clicar na seta que leva a uma relacionada.
-function somDaSeta() {
+// Na seta para a esquerda (voltar), o mesmo prato de trás para a frente.
+let rideReverso = null;
+function reverso() {
+  if (rideReverso) return rideReverso;
+  const original = amostras.get("ride");
+  rideReverso = audio.createBuffer(original.numberOfChannels, original.length, original.sampleRate);
+  for (let canal = 0; canal < original.numberOfChannels; canal++)
+    rideReverso.getChannelData(canal).set(original.getChannelData(canal).slice().reverse());
+  return rideReverso;
+}
+function somDaSeta(voltando) {
   if (audio?.state !== "running" || !amostras.has("ride")) return;
   const prato = audio.createBufferSource();
   const nivel = audio.createGain();
-  prato.buffer = amostras.get("ride");
+  prato.buffer = voltando ? reverso() : amostras.get("ride");
   prato.playbackRate.value = 2 ** (5 / 12);
   nivel.gain.value = 0.15;
   prato.connect(nivel).connect(mestre);
@@ -390,7 +400,7 @@ function esconderOrigem() {
 let voltando = false;
 origem.querySelector("button").addEventListener("click", async () => {
   if (voltando) return;
-  somDaSeta();
+  somDaSeta(true);
   const id = origemId;
   voltando = true;
   esconderOrigem();
