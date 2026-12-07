@@ -10,21 +10,52 @@ async function ler(url) {
 const tagsAbertas = () => new URLSearchParams(location.search).getAll("tag");
 
 function etiqueta(tag, ativas) {
-  // A tag da tela em que se está é só um traço em pé na cor dela, sem palavra e sem clique.
+  // A tag da tela em que se está é só um traço em pé na cor dela, sem clique; com o mouse em cima,
+  // ele se abre na palavra.
   if (ativas.includes(tag.id)) {
     const marca = document.createElement("span");
     marca.className = "tag atual";
     marca.role = "img";
-    marca.ariaLabel = marca.title = tag.nome;
+    marca.ariaLabel = tag.nome;
     marca.style.color = tag.cor;
+    marca.dataset.tag = tag.id;
+    const palavra = document.createElement("span");
+    palavra.textContent = tag.nome;
+    marca.append(palavra);
+    // O ciclo (abrir, mostrar a palavra, fechar) vai até o fim mesmo que o mouse saia; outro só começa
+    // depois de a marca ter voltado a ser traço.
+    let emCiclo = false;
+    let sobre = false;
+    const abrir = (sim) => {
+      marca.classList.toggle("aberta", sim);
+      marca.style.width = sim ? `${palavra.offsetWidth}px` : "";
+    };
+    marca.addEventListener("pointerenter", async () => {
+      sobre = true;
+      if (emCiclo || alvo.classList.contains("longe")) return;
+      emCiclo = true;
+      abrir(true);
+      await pausa(900); // abrir (0,35 s) e um tempo para ler
+      // Com o mouse ainda em cima, a palavra fica.
+      if (sobre) await new Promise((r) => marca.addEventListener("pointerleave", r, { once: true }));
+      abrir(false);
+      await pausa(350); // fechar
+      emCiclo = false;
+    });
+    marca.addEventListener("pointerleave", () => (sobre = false));
     return marca;
   }
   const a = document.createElement("a");
   a.className = "tag";
   a.textContent = tag.nome;
-  a.title = tag.nome; // de longe a tag vira um quadrado: o nome aparece ao passar o mouse
+  // O balão com o nome só de longe, onde a tag é um quadrado; com a palavra à vista, seria repetição.
+  a.addEventListener("pointerenter", () => {
+    if (alvo.classList.contains("longe") && alvo.contains(a)) a.title = tag.nome;
+    else a.removeAttribute("title");
+  });
   a.href = `?tag=${encodeURIComponent(tag.id)}`;
   a.style.color = tag.cor;
+  a.dataset.tag = tag.id;
   return a;
 }
 
@@ -430,10 +461,13 @@ let isoladaId = null;
 function isolar(id) {
   isoladaId = id;
   alvo.classList.add("isolado");
+  alvo.querySelectorAll(".tags").forEach((t) => (t.inert = true)); // aqui as tags são só quadrados
 }
 function desisolar() {
   isoladaId = null;
   alvo.classList.remove("isolado");
+  const emFocoAgora = alvo.querySelector("article.destaque .tags");
+  if (emFocoAgora) emFocoAgora.inert = false;
 }
 function esconderOrigem() {
   origemId = null;
@@ -863,6 +897,7 @@ function montar() {
   desisolar();
   const ativas = tagsAbertas();
   document.getElementById("indice").hidden = !ativas.length;
+  const coresDeAntes = [...document.querySelectorAll("#tag-aberta i")].map((q) => getComputedStyle(q).backgroundColor);
   // Um quadrado por tag aberta (duas ou mais na busca combinada); de longe, com o nome ao lado.
   document.getElementById("tag-aberta").replaceChildren(...ativas.filter((id) => tags.has(id)).map((id) => {
     const marca = document.createElement("div");
@@ -870,10 +905,15 @@ function montar() {
     const quadrado = document.createElement("i");
     nome.textContent = tags.get(id).nome;
     marca.style.setProperty("--cor", tags.get(id).cor);
-    marca.title = `Tag ${tags.get(id).nome}`;
     marca.append(nome, quadrado);
     return marca;
   }));
+  // Na troca de tag, o quadrado passa de um tom ao outro.
+  if (coresDeAntes.length && !semMovimento()) {
+    document.querySelectorAll("#tag-aberta i").forEach((q, i) => q.animate(
+      [{ backgroundColor: coresDeAntes[i] ?? coresDeAntes[0] }, { backgroundColor: getComputedStyle(q).backgroundColor }],
+      { duration: 900, easing: "ease-in-out" }));
+  }
   alvo.replaceChildren();
 
   for (const f of acervo.filter((f) => ativas.every((t) => f.tags.includes(t)))) {
@@ -1311,7 +1351,7 @@ function destacar() {
   fichas.forEach((f) => {
     if (aberta?.ficha === f && f !== central) fecharRelacoes();
     f.classList.toggle("destaque", f === central);
-    f.querySelector(".tags").inert = f !== central; // só as tags da ficha em foco são selecionáveis
+    f.querySelector(".tags").inert = f !== central || Boolean(isoladaId); // só as tags da ficha em foco são selecionáveis
     const elos = f.querySelector(".elos");
     if (elos) elos.inert = f !== central;
   });
@@ -1343,13 +1383,18 @@ document.addEventListener("click", (ev) => {
     redistribuir();
     return;
   }
-  if (virandoQuadrado) return;
+  if (virandoQuadrado || deslizando || desfazendo) return;
   const trocar = () => {
     history.pushState({ longe: false }, "", tag.href);
-    trocarNaPagina(false);
+    // Escolher uma tag desliza as fichas; o índice escurece e reacende.
+    const chegada = tag.id === "indice" ? trocarNaPagina(false)
+      : semMovimento() ? trocarNaPagina(false).then(() => anunciarConjunto()()) : deslizarParaTag();
+    return chegada;
   };
-  if (tag.id === "indice" || !alvo.contains(tag) || semMovimento()) return trocar();
-  virarQuadrado(tag, trocar);
+  if (semMovimento()) return trocar();
+  // Primeiro a tag anterior volta a ser palavra; só depois começa o movimento.
+  const seguir = () => (tag.id === "indice" || !alvo.contains(tag) ? trocar() : virarQuadrado(tag, trocar));
+  voltarAPalavra(new URL(tag.href).searchParams.getAll("tag")).then(seguir);
 });
 
 // Primeiro a palavra vira um quadrado (o sublinhado cresce enquanto ela se apaga); só depois a tela troca.
@@ -1369,43 +1414,121 @@ function virarQuadrado(tag, depois) {
   forma.animate([
     medida(caixa.left, caixa.top + 28, caixa.width, 2),
     medida(caixa.left, caixa.top + ASCENDENTE, LADO_DA_TAG, LADO_DA_TAG),
-  ], opcoes).finished.catch(() => {}).then(() => setTimeout(() => {
-    depois();
-    // Durante o fade, o quadrado se estreita num traço em pé, que fica na tela...
-    const noQuadrado = medida(caixa.left, caixa.top + ASCENDENTE, LADO_DA_TAG, LADO_DA_TAG);
-    const noTraco = medida(caixa.left, caixa.top + ASCENDENTE, TRACO, LADO_DA_TAG);
-    forma.animate([noQuadrado, noTraco], { duration: DURACAO, easing: "ease-in-out", fill: "forwards" });
-    // ...e, já com o novo conjunto montado, vai até o lugar dele, depois das outras tags.
-    setTimeout(async () => {
-      const destino = alvo.querySelector("article.destaque .tag.atual");
-      if (destino) {
-        const r = destino.getBoundingClientRect();
-        const espera = destino.animate([{ opacity: 0 }, { opacity: 0 }], { duration: 1e7 });
-        await forma.animate([noTraco, medida(r.left, r.top, r.width, r.height)], opcoes).finished.catch(() => {});
-        espera.cancel();
-      }
-      forma.remove();
-      palavra.cancel();
-      espaco.cancel();
-      virandoQuadrado = false;
-    }, DURACAO + 40);
+  ], opcoes).finished.catch(() => {}).then(() => setTimeout(async () => {
+    // Na ficha que chega, o traço (último da fila) vem ainda como quadrado...
+    document.body.classList.add("chegando");
+    const chegada = depois();
+    // ...enquanto este quadrado se apaga junto com a saída: nunca há duas marcas da mesma tag se cruzando.
+    forma.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 250, fill: "forwards" })
+      .finished.finally(() => forma.remove());
+    await chegada;
+    document.body.classList.remove("chegando"); // já no lugar, o quadrado se estreita em traço
+    palavra.cancel();
+    espaco.cancel();
+    virandoQuadrado = false;
   }, 150));
 }
 // px: o quadrado vai do alto das ascendentes (6 abaixo do topo da palavra) ao fim do sublinhado; iguais no .tag.atual.
 const ASCENDENTE = 6;
 const LADO_DA_TAG = 24;
-const TRACO = LADO_DA_TAG / 4; // largura do traço em pé da tag atual
 
 // Escurece, monta o conjunto pedido pelo endereço e reacende. A página não é recarregada,
 // para o som continuar liberado pelo navegador.
 function trocarNaPagina(longe) {
   fecharRelacoes(true);
   alvo.classList.remove("aceso");
-  setTimeout(() => {
+  return new Promise((pronto) => setTimeout(() => {
     montar();
     aplicarModo(longe);
     acender();
-  }, DURACAO);
+    pronto();
+  }, DURACAO));
+}
+
+// Troca de tag: a ficha atual sai pela direita e a primeira da nova tag entra pela esquerda,
+// o lado do começo da sequência.
+let deslizando = false;
+async function deslizarParaTag() {
+  deslizando = true;
+  fecharRelacoes(true);
+  parar();
+  const fora = (lado) => ({ transform: `translateX(${lado * innerWidth}px)` });
+  const saida = alvo.animate([{ transform: "none" }, fora(1)],
+    { duration: 300, easing: "cubic-bezier(.5, 0, .9, .5)", fill: "forwards" });
+  await saida.finished.catch(() => {});
+  montar();
+  aplicarModo(false);
+  const revelar = anunciarConjunto(); // a ficha já entra apagada
+  const entrada = alvo.animate([fora(-1), { transform: "none" }], { duration: 420, easing: "cubic-bezier(.2, .7, .2, 1)" });
+  saida.cancel();
+  await entrada.finished.catch(() => {});
+  deslizando = false;
+  revelar();
+}
+
+// Ao escolher uma tag: com a ficha apagada, mostra no meio dela quantas fichas há e o código desta;
+// depois o texto some e a ficha acende. Devolve a função que faz isso, para depois da chegada.
+function anunciarConjunto() {
+  const ficha = alvo.children[0];
+  const dados = ficha && acervo.find((f) => f.id === ficha.dataset.id);
+  if (!dados) return () => {};
+  ficha.classList.add("anunciando");
+  document.body.classList.add("avisando"); // nada responde até o aviso terminar
+  const aviso = document.createElement("div");
+  aviso.className = "aviso";
+  aviso.role = "status";
+  aviso.style.height = `${ficha.firstElementChild.offsetHeight}px`;
+  const quantas = alvo.children.length;
+  return async () => {
+    ficha.append(aviso);
+    for (const texto of [`1/${quantas} ${quantas === 1 ? "ficha" : "fichas"}`, textoDoCodigo(dados)]) {
+      const linha = document.createElement("span");
+      linha.textContent = texto;
+      aviso.append(linha);
+    }
+    await pausa(2200); // tempo de leitura
+    aviso.classList.add("some");
+    await pausa(350);
+    aviso.remove();
+    ficha.classList.remove("anunciando");
+    document.body.classList.remove("avisando");
+  };
+}
+
+// A tag que deixa de filtrar faz o caminho inverso, ainda na ficha atual: traço, quadrado e palavra.
+let desfazendo = false;
+async function voltarAPalavra(novas) {
+  const tracos = [...alvo.querySelectorAll("article.destaque .tag.atual")]
+    .filter((traco) => !novas.includes(traco.dataset.tag));
+  if (!tracos.length) return;
+  desfazendo = true;
+  const medida = (x, y, w, h) => ({ left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px` });
+  const opcoes = { duration: 350, easing: SUAVE, fill: "forwards" };
+  // Do último para o primeiro: a palavra que cresce não desloca um traço que ainda vai ser desfeito.
+  for (const traco of tracos.reverse()) {
+    const palavra = etiqueta(tags.get(traco.dataset.tag), []);
+    const r = traco.getBoundingClientRect();
+    const forma = document.createElement("span");
+    forma.className = "morph";
+    forma.style.background = traco.style.color;
+    document.body.append(forma);
+    const quadrado = medida(r.left, r.top, LADO_DA_TAG, LADO_DA_TAG);
+    traco.after(palavra);
+    const largura = palavra.getBoundingClientRect().width;
+    palavra.remove();
+    const espaco = traco.animate([{ marginRight: "0px" }, { marginRight: `${largura - r.width}px` }], opcoes);
+    traco.style.visibility = "hidden";
+    await forma.animate([medida(r.left, r.top, r.width, r.height), quadrado], opcoes).finished.catch(() => {});
+    palavra.style.opacity = 0;
+    traco.replaceWith(palavra);
+    const p = palavra.getBoundingClientRect();
+    await forma.animate([quadrado, medida(p.left, p.top + 28, p.width, 2)], opcoes).finished.catch(() => {});
+    await palavra.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 250, fill: "forwards" }).finished.catch(() => {});
+    palavra.style.opacity = "";
+    forma.remove();
+  }
+  await pausa(150); // a palavra assenta antes do movimento
+  desfazendo = false;
 }
 
 // Põe a página recém-montada na visão de uma ficha ou na de longe.
@@ -1550,7 +1673,9 @@ const TECLAS_DE_ROLAGEM = new Set(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowD
 const bloquear = (ev) => {
   // Na ficha isolada não há rolagem (roda, toque e teclas de navegação), mas o campo de busca segue digitável.
   const isolada = isoladaId && (ev.type !== "keydown" || (TECLAS_DE_ROLAGEM.has(ev.key) && !ev.target.closest?.("input, textarea")));
-  if (!ampliando && !isolada) return;
+  // Com o aviso na tela, o teclado também não age (os atalhos do navegador continuam).
+  const avisando = document.body.classList.contains("avisando") && !ev.ctrlKey && !ev.metaKey && !/^F\d/.test(ev.key ?? "");
+  if (!ampliando && !isolada && !avisando) return;
   ev.preventDefault();
   ev.stopImmediatePropagation();
   ultimoEvento = ev.timeStamp; // o resto de um gesto no touchpad também é ignorado

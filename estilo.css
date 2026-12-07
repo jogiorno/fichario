@@ -53,6 +53,15 @@ article img, .fantasma img { aspect-ratio: 3 / 2; object-fit: cover; }
 .tag:hover, .tag:focus-visible { font-style: italic; }
 /* A tag da tela atual: só um traço em pé (um quarto da largura do quadrado), do alto das letras ao sublinhado, sem interação. */
 .tag.atual { align-self: flex-start; margin-top: 6px; width: 6px; height: 24px; font-size: 0; background: currentColor; cursor: default; }
+/* Durante a troca de tag, o traço da ficha que chega é um quadrado e só se estreita depois que ela para. */
+main:not(.longe) .tag.atual { position: relative; clip-path: inset(-10px 0); /* recorta só dos lados */
+                             transition: width .35s ease-in-out, background-color .35s; }
+.tag.atual span { position: absolute; left: 0; top: -6px; white-space: nowrap; opacity: 0; transition: opacity .25s;
+                  font: 400 1.5rem/1.25 "EB Garamond", Garamond, serif; text-decoration: underline; text-underline-offset: .2em; }
+main:not(.longe) .tag.atual.aberta { background: transparent; }
+.tag.atual.aberta span { opacity: 1; }
+main.longe .tag.atual span { display: none; }
+body.chegando main:not(.longe) .tag.atual { width: 24px; transition: none; }
 main.longe .tag.atual { align-self: center; width: 3px; height: 12px; margin: 0; }
 
 /* Ícones dos cantos (acima da barra de rolagem): índice à esquerda, visão de longe à direita. */
@@ -267,8 +276,27 @@ main.longe ~ #tag-aberta div { display: grid; grid-template-columns: max-content
 main.longe ~ #tag-aberta i { width: auto; min-width: calc(64px + .75rem + var(--barra, 0px) - var(--borda, 0px)); height: 64px; }
 main.longe ~ #tag-aberta span { display: block; align-self: stretch; padding: 0 .6rem; background: #161616e6; color: var(--cor);
                                 font: 400 1.5rem/64px "EB Garamond", Garamond, serif; white-space: nowrap; }
+/* Telas estreitas. De perto, a cor vira um retângulo da borda da tela até o lado esquerdo da ficha, sem passar
+   sobre ela. De longe, só um retângulo discreto (o nome continua disponível para leitores de tela). */
+@media (max-width: 760px) {
+  #tag-aberta { --largura: min(calc(100vw - 3rem), calc((100vh - 6.5rem) * 1.5)); }
+  #tag-aberta i { width: calc((100vw - var(--largura)) / 2); }
+  main.longe ~ #tag-aberta div { display: block; width: auto; }
+  main.longe ~ #tag-aberta span { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
+  main.longe ~ #tag-aberta i { display: block; width: 8px; min-width: 0; height: 40px; }
+}
 /* Some enquanto as fichas se movem (troca de tag, embaralhar e zoom). */
 main:not(.aceso) ~ #tag-aberta, main.ampliando ~ #tag-aberta { opacity: 0; transition: none; }
+
+/* Aviso ao escolher uma tag: número de fichas e código, discretos, sobre a ficha apagada. */
+article > :first-child { transition: opacity .5s ease-in; }
+article.anunciando > :first-child { opacity: .33; transition: none; }
+.aviso { position: absolute; left: 0; top: 0; width: 100%; z-index: 4; display: flex; flex-direction: column; align-items: center;
+         justify-content: center; gap: 8px; pointer-events: none; color: #ddd; text-shadow: 0 0 6px #000;
+         font: 300 24px/1 "Iosevka Charon Mono", ui-monospace, monospace; animation: aviso-surge .3s ease-in; transition: opacity .35s; }
+.aviso.some { opacity: 0; }
+body.avisando, body.avisando * { pointer-events: none !important; }
+@keyframes aviso-surge { from { opacity: 0; } }
 
 /* Ficha de origem, quando não é a grande: linha tracejada branca a 4 px da imagem, girando.
    A linha tem 1,5 px; o retângulo passa a 4,75 px da borda, o que deixa 4 px livres.
@@ -308,6 +336,10 @@ main:not(.aceso) ~ #tag-aberta, main.ampliando ~ #tag-aberta { opacity: 0; trans
 
 /* Visão isolada de uma ficha: as outras ficam escondidas (só a ficha e a miniatura da origem à mostra). */
 main.isolado article:not(.destaque) { visibility: hidden; opacity: 0; } /* ao sair, o fade de opacity das fichas as traz de volta */
+/* Na ficha isolada as tags são quadrados na própria cor, sem seleção. */
+main.isolado:not(.longe) .tags .tag { align-self: flex-start; width: 24px; height: 24px; margin-top: 6px; overflow: hidden;
+                                      font-size: 0; background: currentColor; text-decoration: none; pointer-events: none; }
+main.isolado:not(.longe) .tags .tag span { display: none; }
 /* Na ficha isolada o botão de zoom some. */
 body:has(main.isolado) #longe { display: none; }
 
