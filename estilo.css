@@ -51,6 +51,9 @@ article img, .fantasma img { aspect-ratio: 3 / 2; object-fit: cover; }
 .tag { flex: none; font: 400 1.5rem/1.25 "EB Garamond", Garamond, serif;
        text-decoration: underline; text-underline-offset: .2em; }
 .tag:hover, .tag:focus-visible { font-style: italic; }
+/* A tag da tela atual: só um traço em pé (um quarto da largura do quadrado), do alto das letras ao sublinhado, sem interação. */
+.tag.atual { align-self: flex-start; margin-top: 6px; width: 6px; height: 24px; font-size: 0; background: currentColor; cursor: default; }
+main.longe .tag.atual { align-self: center; width: 3px; height: 12px; margin: 0; }
 
 /* Ícones dos cantos (acima da barra de rolagem): índice à esquerda, visão de longe à direita. */
 #indice, #longe { position: fixed; bottom: 18px; display: grid; place-items: center; width: 32px; height: 32px;
@@ -68,9 +71,9 @@ main.longe { flex-wrap: wrap; align-content: flex-start; align-items: flex-start
 main.longe article { width: var(--mini, clamp(130px, 16vw, 260px)); margin: 0; opacity: 1; cursor: zoom-in; }
 main.longe .vira { cursor: zoom-in; }
 main.longe .face::after { display: none; }
-main.longe .tags { flex-wrap: wrap; align-items: center; gap: 3px; height: auto; padding: calc(4.5% + 8px) 0 0; overflow: visible; } /* o mesmo em todas, para alinhar */
+main.longe .tags { flex-wrap: wrap; align-items: center; gap: 4px; height: auto; padding: calc(4.5% + 8px) 0 0; overflow: visible; } /* o mesmo em todas, para alinhar */
 /* As tags viram quadrados na própria cor (o texto continua disponível para leitores de tela). */
-main.longe .tag { width: 10px; height: 10px; line-height: 0; overflow: hidden; font-size: 0; background: currentColor; text-decoration: none; }
+main.longe .tag { width: 12px; height: 12px; line-height: 0; overflow: hidden; font-size: 0; background: currentColor; text-decoration: none; }
 
 /* Durante o zoom: sem ação do mouse e sem barra de rolagem aparente (o espaço dela é mantido). */
 main.ampliando { pointer-events: none; scrollbar-color: transparent transparent; }
@@ -86,7 +89,7 @@ main.sem-transicao article { transition: none !important; }
 
 /* Código da ficha: só de longe, ao lado dos quadrados e na altura deles. */
 .codigo { display: none; }
-main.longe .codigo { display: block; flex: none; color: #bbb; margin-left: 3px; white-space: nowrap;
+main.longe .codigo { display: block; flex: none; color: #bbb; margin-left: 0; white-space: nowrap;
                      font: 300 13px/10px "Iosevka Charon Mono", ui-monospace, monospace; }
 main.longe.aproximando .codigo { opacity: 0; transition: opacity .5s; } /* some durante o zoom in */
 
@@ -335,19 +338,22 @@ body:has(main.isolado) #longe { display: none; }
 .legenda-das-tags { display: flex; flex-wrap: wrap; gap: .6rem 1.5rem; margin: 0; padding: 0; list-style: none; }
 .legenda-das-tags li { display: flex; align-items: center; gap: .5rem; }
 .legenda-das-tags i { width: 12px; height: 12px; }
-.comecar { display: block; align-self: flex-start; flex: none; margin: 3rem 0 0; padding: .7rem 1.6rem; border: 1px solid #bbb; border-radius: 2rem; background: none;
-           color: #eee; cursor: pointer; font: 300 13px/1 "Iosevka Charon Mono", ui-monospace, monospace; }
+/* Desenhado no dobro do tamanho e mostrado pela metade: ao crescer, a mesma imagem só é menos reduzida (a
+   borda não é redesenhada a cada passo, o que a fazia piscar). As margens negativas descontam a sobra. */
+.comecar { display: block; align-self: flex-start; flex: none; margin: calc(3rem - 18px) 0 -18px; padding: 1.4rem 3.2rem; border: 2px solid #bbb; border-radius: 4rem;
+           scale: .5; transform-origin: left center; will-change: scale, transform; white-space: nowrap;
+           color: #eee; cursor: pointer; font: 300 26px/1 "Iosevka Charon Mono", ui-monospace, monospace; }
 .comecar:hover, .comecar:focus-visible { border-color: #fff; }
 /* Escondido (mas guardando o lugar) até o acorde terminar; depois surge num fade. */
 .comecar:not(.pronto) { visibility: hidden; opacity: 0; }
 .comecar.pronto { animation: comecar-surge 1s ease-in; }
 @keyframes comecar-surge { from { opacity: 0; } }
 /* Segurando: o botão afunda e se preenche da esquerda para a direita (0,8 s, como SEGURAR no site.js). */
-.comecar { position: relative; overflow: hidden; isolation: isolate; touch-action: none; transition: transform .15s; }
-.comecar::before { content: ""; position: absolute; inset: 0; z-index: -1; background: #eee; transform: scaleX(0); transform-origin: left;
-                   transition: transform .2s; }
-.comecar.pressionado { transform: scale(.96); }
-.comecar.pressionado::before { transform: scaleX(1); transition: transform .8s linear; }
+/* O preenchimento é o próprio fundo do botão (não uma camada por cima, recortada), que não deixa frestas
+   piscando na borda arredondada enquanto o botão cresce. */
+.comecar { isolation: isolate; touch-action: none;
+           background: linear-gradient(#eee, #eee) left / 0% 100% no-repeat; transition: transform .15s, background-size .2s; }
+.comecar.pressionado { transform: scale(.96); background-size: 100% 100%; transition: transform .15s, background-size .8s linear; }
 .comecar span { mix-blend-mode: difference; }
 @media (prefers-reduced-motion: reduce) { #apresentacao { transition: none; } }
 /* Tela estreita: um lado em cima do outro, e a página inteira rola. */
@@ -400,16 +406,47 @@ figure.tocando .d-longe .q { animation: d-linha 4.5s cubic-bezier(.4, 0, .2, 1) 
   26%, 70% { transform: translateX(calc(var(--i) * 5px)) scale(2.2, .22); }
 }
 
+/* Tag: a palavra vira quadrado (a vizinha anda junto), o quadrado vira um traço em pé durante o fade e vai
+   para o fim da fila. A marca é um quadrado de 1×1 esticado: começa como o sublinhado. */
+.d-tag text { stroke: none; font: 15px "EB Garamond", Garamond, serif; }
+.d-tag .marca { stroke: none; transform: translate(60px, 108.4px) scale(44, 1.2); }
+figure.tocando .d-tag .marca { animation: d-marca 4s ease-in-out infinite; }
+figure.tocando .d-tag .palavra { animation: d-palavra 4s ease-in-out infinite; }
+figure.tocando .d-tag .vizinha { animation: d-vizinha 4s ease-in-out infinite; }
+figure.tocando .d-tag .ficha { animation: d-troca 4s ease-in-out infinite; }
+figure.tocando .d-tag .tudo { animation: d-volta 4s linear infinite; }
+@keyframes d-marca {
+  0%, 15% { transform: translate(60px, 108.4px) scale(44, 1.2); }
+  30%, 40% { transform: translate(60px, 95.5px) scale(14, 14); }
+  53% { transform: translate(60px, 95.5px) scale(3.5, 14); }
+  68%, 95.9% { transform: translate(102px, 95.5px) scale(3.5, 14); }
+  96%, 100% { transform: translate(60px, 108.4px) scale(44, 1.2); }
+}
+@keyframes d-palavra { 0%, 15% { opacity: 1; } 26%, 95.9% { opacity: 0; } 96%, 100% { opacity: 1; } }
+@keyframes d-vizinha {
+  0%, 15% { transform: none; }
+  30%, 53% { transform: translateX(-30px); }
+  68%, 95.9% { transform: translateX(-56px); }
+  96%, 100% { transform: none; }
+}
+@keyframes d-troca { 0%, 40% { opacity: 1; } 53% { opacity: 0; } 68%, 100% { opacity: 1; } }
+@keyframes d-volta { 0%, 90% { opacity: 1; } 95%, 96% { opacity: 0; } 100% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .desenhos figure.tocando * { animation: none !important; } }
 
 /* 30 s depois de o botão aparecer, todo o resto vai se apagando até sumir (15 s), e ele cresce no mesmo tempo. */
 #apresentacao:has(.comecar.pronto) :is(.capa > h1, .capa > p, .explicacao) { opacity: 0; transition: opacity 15s linear 30s; }
 #apresentacao:has(.comecar.pronto) .capa { border-color: transparent; transition: border-color 15s linear 30s; }
-.comecar.pronto { scale: 2; transform-origin: left center; transition: transform .15s, scale 15s linear 30s; }
-@media (max-width: 760px) { .comecar.pronto { scale: 1.35; } }
+.comecar.pronto { scale: 1;
+                  transition: transform .15s, background-size .2s, scale 15s linear 30s; }
+.comecar.pronto.pressionado { transition: transform .15s, background-size .8s linear, scale 15s linear 30s; }
+@media (max-width: 760px) { .comecar.pronto { scale: .675; } .capa { overflow-x: clip; } }
 
 /* Fios das relacionadas até a ficha raiz: tracejados, correndo em direção a ela. */
 .relacionadas .fios { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; transition: opacity .2s; }
 .relacionadas .fios.movendo { opacity: 0; transition: none; }
 .relacionadas .fios path { fill: none; stroke: #fff; stroke-opacity: .28; stroke-width: 1.5px; stroke-dasharray: 6 5; animation: contorno-gira .7s linear infinite; }
 @media (prefers-reduced-motion: reduce) { .relacionadas .fios path { animation: none; } }
+
+/* Cópia de uma vizinha durante o zoom: com as mesmas sombras da ficha de verdade. */
+.fantasma.vizinha img { box-shadow: none; }
+.fantasma.vizinha .monte img { box-shadow: 0 1px 4px #0007; }

@@ -10,12 +10,20 @@ async function ler(url) {
 const tagsAbertas = () => new URLSearchParams(location.search).getAll("tag");
 
 function etiqueta(tag, ativas) {
+  // A tag da tela em que se está é só um traço em pé na cor dela, sem palavra e sem clique.
+  if (ativas.includes(tag.id)) {
+    const marca = document.createElement("span");
+    marca.className = "tag atual";
+    marca.role = "img";
+    marca.ariaLabel = marca.title = tag.nome;
+    marca.style.color = tag.cor;
+    return marca;
+  }
   const a = document.createElement("a");
   a.className = "tag";
   a.textContent = tag.nome;
   a.title = tag.nome; // de longe a tag vira um quadrado: o nome aparece ao passar o mouse
-  // Clicar na tag que já está aberta volta para todas as fichas.
-  a.href = ativas.length === 1 && ativas[0] === tag.id ? "./" : `?tag=${encodeURIComponent(tag.id)}`;
+  a.href = `?tag=${encodeURIComponent(tag.id)}`;
   a.style.color = tag.cor;
   return a;
 }
@@ -876,7 +884,9 @@ function montar() {
 
     const lista = document.createElement("nav");
     lista.className = "tags";
-    lista.append(...f.tags.filter((id) => tags.has(id)).map((id) => etiqueta(tags.get(id), ativas)));
+    // A tag da tela atual (o traço) vem sempre por último.
+    const emOrdem = f.tags.filter((id) => tags.has(id)).sort((a, b) => ativas.includes(a) - ativas.includes(b));
+    lista.append(...emOrdem.map((id) => etiqueta(tags.get(id), ativas)));
 
     lista.append(codigo(f)); // ao lado das tags (de longe) ou da ficha (de perto)
 
@@ -1054,7 +1064,7 @@ function comprimido() {
   compressor.attack.value = 0.003;
   compressor.release.value = 0.12;
   const volume = audio.createGain();
-  volume.gain.value = 0.024;
+  volume.gain.value = 0.031;
   // Mais médios, depois da compressão (para ela não achatar o reforço).
   const medios = audio.createBiquadFilter();
   medios.type = "peaking";
@@ -1093,6 +1103,35 @@ function comprimidoBrilhante() {
   return (compressorDoPad = entrada);
 }
 
+// Fender Rhodes de verdade: amostras do jRhodes3d (ver sons/LEIA.txt), uma a cada poucas notas; as do meio
+// saem da mais próxima, afinada pela velocidade.
+const NOTAS_DO_RHODES = [29, 35, 40, 45, 50, 55, 59, 62, 65, 71, 76, 81, 86, 91, 96]; // MIDI
+const teclasDoRhodes = new Map();
+if (audio) NOTAS_DO_RHODES.forEach((midi) => fetch(`sons/rhodes-${midi}.mp3`)
+  .then((r) => r.arrayBuffer())
+  .then((dados) => audio.decodeAudioData(dados))
+  .then((som) => teclasDoRhodes.set(midi, som))
+  .catch(() => {})); // sem a amostra, a nota não soa
+
+function rhodes(midi, inicio, solta, fim, volume, destino) {
+  const [perto] = [...teclasDoRhodes.keys()].sort((a, b) => Math.abs(a - midi) - Math.abs(b - midi));
+  if (perto === undefined) return;
+  const tecla = audio.createBufferSource();
+  tecla.buffer = teclasDoRhodes.get(perto);
+  tecla.playbackRate.value = 2 ** ((midi - perto) / 12);
+  const nivel = audio.createGain();
+  nivel.gain.setValueAtTime(volume * RHODES_NIVEL, inicio);
+  nivel.gain.setValueAtTime(volume * RHODES_NIVEL, solta);
+  // A tecla solta não corta: some numa curva suave, que continua um pouco depois do fim da nota.
+  const queda = Math.max(0.12, (fim - solta) / 2.5); // s: constante de tempo
+  nivel.gain.setTargetAtTime(0, solta, queda);
+  tecla.connect(nivel).connect(destino);
+  tecla.start(inicio);
+  tecla.stop(solta + queda * 7);
+}
+const CHANCE_DE_VARIAR = 0.6; // de o Rhodes variar o acorde
+const RHODES_NIVEL = 0.4; // volume do acorde
+
 function tocarPad() {
   if (!audio) return;
   calarPad();
@@ -1102,52 +1141,74 @@ function tocarPad() {
   // O acorde muda de uma ficha para outra (nunca repete o anterior).
   const possiveis = ACORDES_DO_PAD.filter((a) => a !== ultimoDoPad);
   ultimoDoPad = possiveis[Math.floor(Math.random() * possiveis.length)];
-  // Cacho de senoides sobre as notas do acorde: um baixo saturado, o acorde uma oitava acima da
-  // tabela e três notas dele ainda mais agudas. Cada uma entra num instante, num lado do estéreo e
-  // com um release sorteados; tudo soa em cerca de 0,5 s.
-  // Tudo uma oitava abaixo da tabela (as mesmas notas, mais graves: o arpejo e o cacho das pilhas seguem batendo).
+  // O acorde: o baixo, as notas dele e três delas dobradas mais acima. Cada uma entra num instante
+  // sorteado; todas um pouco à direita no estéreo.
   const agudas = [...ultimoDoPad].sort(() => Math.random() - 0.5).slice(0, 3).map((n) => [n + 12, 0.0045]);
   const vozes = [[ultimoDoPad[0] - 12, 0.019], ...ultimoDoPad.map((n) => [n, 0.0077]), ...agudas];
+  // Às vezes o Rhodes varia um pouco: uma nota se desloca, o acorde sai num breve arpejo, a nota
+  // de cima ganha um ornamento ou, depois dele, vem uma frase de blues.
+  const sorte = Math.random();
+  const variacao = sorte < CHANCE_DE_VARIAR ? ["desloca", "arpejo", "ornamento", "lick"][Math.floor((sorte / CHANCE_DE_VARIAR) * 4)] : null;
+  const deCima = ultimoDoPad.length; // posição, em "vozes", da nota mais aguda do acorde
   vozes.forEach(([midi, volume], i) => {
     const baixo = i === 0;
     const inicio = agora + (baixo ? 0 : Math.random() * 0.12);
-    // Sustain e release sorteados por nota, mas num intervalo estreito: as notas do acorde duram de 0,28 s a
-    // 0,42 s (mais perto do mínimo) e somem em 30 a 70 ms. O baixo é sempre o mais longo (0,5 s).
-    const duracao = baixo ? 0.5 : 0.28 + Math.random() ** 2 * 0.14;
-    const release = baixo ? 0.08 : 0.03 + Math.random() * 0.04;
-    const fim = agora + duracao;
-    const solta = fim - release;
-    const onda = audio.createOscillator();
-    const peso = audio.createGain();
     const lado = audio.createStereoPanner();
-    onda.frequency.value = 440 * 2 ** ((midi - 69) / 12);
-    lado.pan.value = baixo ? 0 : Math.random() * 1.4 - 0.7;
-    peso.gain.setValueAtTime(0, inicio);
-    peso.gain.linearRampToValueAtTime(volume, inicio + 0.006);
-    peso.gain.setValueAtTime(volume, solta);
-    peso.gain.linearRampToValueAtTime(0, fim);
-    // Graves mais brilhantes: o baixo é saturado (de leve) e ganha um realce de agudos.
-    let saida = onda;
-    if (baixo) {
-      const brilho = audio.createBiquadFilter();
-      brilho.type = "highshelf";
-      brilho.frequency.value = 1200;
-      brilho.gain.value = 6; // dB
-      saida = onda.connect(saturacao(1.5)).connect(brilho);
+    lado.pan.value = 0.25; // 25% para a direita
+    lado.connect(nivel);
+    // As notas soam no Rhodes, uma oitava acima.
+    const cauda = agora + (baixo ? 2.8 : 2.2 + Math.random() * 0.5);
+    // Notas do Rhodes nesta voz: [altura, quando entra]. Cada uma dura até a seguinte; a última, até a cauda.
+    let notas = [[midi, inicio]];
+    if (variacao === "arpejo" && !baixo) notas = [[midi, agora + i * (PULSO / 3)]];
+    if (variacao === "desloca" && i === deCima) {
+      const passo = [-2, -1, 2][Math.floor(Math.random() * 3)]; // semitons
+      notas.push([midi + passo, agora + 0.35 + Math.random() * 0.2]);
     }
-    saida.connect(peso).connect(lado).connect(nivel);
-    onda.start(inicio);
-    onda.stop(fim + 0.02);
+    if (variacao === "ornamento" && i === deCima) {
+      // Notas rápidas antes da nota de verdade: uma apojatura, um deslize cromático ou o "esmagado" de blues.
+      const antes = [[-1], [-2, -1], [3, -1]][Math.floor(Math.random() * 3)]; // semitons em torno dela
+      const quando = agora + PULSO - antes.length * (PULSO / 6); // a nota principal cai no tempo
+      notas = [...antes.map((d, k) => [midi + d, quando + k * (PULSO / 6)]), [midi, agora + PULSO]];
+    }
+    notas.forEach(([nota, entra], k) => {
+      const some = k + 1 < notas.length ? notas[k + 1][1] + 0.03 : cauda;
+      const solta = some - (k + 1 < notas.length ? 0.03 : 1.4);
+      const forca = volume * 0.88 ** k; // a nota que se desloca entra um pouco mais fraca
+      rhodes(nota + 12, entra, solta, some, forca, lado);
+    });
   });
+  if (variacao === "lick") lickDeBlues(ultimoDoPad[0], agora + PULSO, nivel);
   padAtual = nivel;
 }
 
-// Arredonda a senoide até quase uma onda quadrada, o que cria harmônicos.
-function saturacao(forca = 4) {
-  const curva = audio.createWaveShaper();
-  curva.curve = Float32Array.from({ length: 1024 }, (_, i) => Math.tanh(forca * ((i / 1023) * 2 - 1)) / Math.tanh(forca));
-  curva.oversample = "4x";
-  return curva;
+// Frases curtas na escala de blues da fundamental do acorde (semitons acima dela), com um balanço de swing.
+const LICKS = [
+  [12, 10, 7, 6, 5, 3, 0],
+  [3, 4, 7, 10, 12],
+  [7, 10, 12, 15, 12],
+  [5, 6, 7, 3, 0],
+  [10, 12, 10, 7, 6, 7],
+];
+const PULSO = 0.36; // s por tempo (uns 167 bpm)
+function lickDeBlues(fundamental, inicio, destino) {
+  const frase = LICKS[Math.floor(Math.random() * LICKS.length)];
+  const base = 60 + (fundamental % 12); // MIDI: a fundamental na região do dó central
+  const lado = audio.createStereoPanner();
+  lado.pan.value = 0.25;
+  lado.connect(destino);
+  // Colcheias com swing num pulso firme: a do tempo dura dois terços dele e é acentuada; a do contratempo, um
+  // terço e mais fraca. A última nota cai num tempo e fica.
+  const impar = (frase.length - 1) % 2; // começa no contratempo se for preciso para a última cair no tempo
+  let entra = inicio;
+  frase.forEach((grau, k) => {
+    const ultima = k === frase.length - 1;
+    const noTempo = (k + impar) % 2 === 0;
+    const dura = ultima ? 1.8 : PULSO * (noTempo ? 2 / 3 : 1 / 3);
+    const some = ultima ? entra + dura : entra + dura * 0.9; // um respiro entre as notas
+    rhodes(base + grau + 12, entra, some - (ultima ? 1.3 : 0.02), some, noTempo ? 0.0105 : 0.007, lado);
+    entra += dura;
+  });
 }
 
 // Segunda voz do arpejo, em senoides: desce pelo acorde (movimento contrário ao do dente de serra,
@@ -1157,7 +1218,7 @@ function senoides(acorde, inicio, passo) {
   notas.forEach((midi, i) => {
     const batida = inicio + passo / 2 + i * passo;
     const fim = batida + passo + 0.03; // soa um pouco além do passo, ligando uma nota à outra
-    const volume = i === notas.length - 1 ? 0.016 : 0.011;
+    const volume = i === notas.length - 1 ? 0.021 : 0.014;
     const onda = audio.createOscillator();
     const nivel = audio.createGain();
     onda.frequency.value = 440 * 2 ** ((midi - 69) / 12);
@@ -1210,7 +1271,7 @@ function calarPad() {
   const agora = audio.currentTime;
   padAtual.gain.cancelAndHoldAtTime?.(agora);
   if (!padAtual.gain.cancelAndHoldAtTime) padAtual.gain.cancelScheduledValues(agora); // Firefox
-  padAtual.gain.setTargetAtTime(0, agora, 0.15);
+  padAtual.gain.setTargetAtTime(0, agora, 0.3);
   padAtual = null;
 }
 
@@ -1282,9 +1343,58 @@ document.addEventListener("click", (ev) => {
     redistribuir();
     return;
   }
-  history.pushState({ longe: false }, "", tag.href);
-  trocarNaPagina(false);
+  if (virandoQuadrado) return;
+  const trocar = () => {
+    history.pushState({ longe: false }, "", tag.href);
+    trocarNaPagina(false);
+  };
+  if (tag.id === "indice" || !alvo.contains(tag) || semMovimento()) return trocar();
+  virarQuadrado(tag, trocar);
 });
+
+// Primeiro a palavra vira um quadrado (o sublinhado cresce enquanto ela se apaga); só depois a tela troca.
+let virandoQuadrado = false;
+function virarQuadrado(tag, depois) {
+  virandoQuadrado = true;
+  const caixa = tag.getBoundingClientRect();
+  const forma = document.createElement("span");
+  forma.className = "morph";
+  forma.style.background = tag.style.color;
+  document.body.append(forma);
+  const medida = (x, y, w, h) => ({ left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px` });
+  const opcoes = { duration: 450, easing: "cubic-bezier(.4, 0, .2, 1)", fill: "forwards" };
+  const palavra = tag.animate([{ opacity: 1 }, { opacity: 0, offset: 0.6 }, { opacity: 0 }], opcoes);
+  // As tags seguintes andam para ocupar o espaço que a palavra deixa ao encolher.
+  const espaco = tag.animate([{ marginRight: "0px" }, { marginRight: `${LADO_DA_TAG - caixa.width}px` }], opcoes);
+  forma.animate([
+    medida(caixa.left, caixa.top + 28, caixa.width, 2),
+    medida(caixa.left, caixa.top + ASCENDENTE, LADO_DA_TAG, LADO_DA_TAG),
+  ], opcoes).finished.catch(() => {}).then(() => setTimeout(() => {
+    depois();
+    // Durante o fade, o quadrado se estreita num traço em pé, que fica na tela...
+    const noQuadrado = medida(caixa.left, caixa.top + ASCENDENTE, LADO_DA_TAG, LADO_DA_TAG);
+    const noTraco = medida(caixa.left, caixa.top + ASCENDENTE, TRACO, LADO_DA_TAG);
+    forma.animate([noQuadrado, noTraco], { duration: DURACAO, easing: "ease-in-out", fill: "forwards" });
+    // ...e, já com o novo conjunto montado, vai até o lugar dele, depois das outras tags.
+    setTimeout(async () => {
+      const destino = alvo.querySelector("article.destaque .tag.atual");
+      if (destino) {
+        const r = destino.getBoundingClientRect();
+        const espera = destino.animate([{ opacity: 0 }, { opacity: 0 }], { duration: 1e7 });
+        await forma.animate([noTraco, medida(r.left, r.top, r.width, r.height)], opcoes).finished.catch(() => {});
+        espera.cancel();
+      }
+      forma.remove();
+      palavra.cancel();
+      espaco.cancel();
+      virandoQuadrado = false;
+    }, DURACAO + 40);
+  }, 150));
+}
+// px: o quadrado vai do alto das ascendentes (6 abaixo do topo da palavra) ao fim do sublinhado; iguais no .tag.atual.
+const ASCENDENTE = 6;
+const LADO_DA_TAG = 24;
+const TRACO = LADO_DA_TAG / 4; // largura do traço em pé da tag atual
 
 // Escurece, monta o conjunto pedido pelo endereço e reacende. A página não é recarregada,
 // para o som continuar liberado pelo navegador.
@@ -1420,8 +1530,8 @@ function camera(de, para, voltando) {
 // zoom, cada folha passa de um desenho ao outro junto com a câmera. Os valores repetem os do
 // estilo.css (.monte .folha); "escala" é o quanto a câmera amplia a grade na ponta de perto, e
 // por ela se dividem as sombras, medidas em pixels.
-function morfarMontes(afastando, escala, opcoes) {
-  return [...alvo.querySelectorAll(".monte .folha")].map((folha) => {
+function morfarMontes(afastando, escala, opcoes, onde = alvo) {
+  return [...onde.querySelectorAll(".monte .folha")].map((folha) => {
     const valor = (nome) => parseFloat(folha.style.getPropertyValue(nome));
     const x = valor("--x"), y = valor("--y"), giro = valor("--giro"), fundo = valor("--fundo");
     const desenho = (k, brilho, [fio, corDoFio, sx, sy, borrao, corDaSombra], zoom) => ({
@@ -1473,7 +1583,9 @@ function transformarTags(quadrados) {
     const medida = (x, y, w, h) => ({ left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px` });
     forma.animate([
       { ...medida(caixa.left, caixa.top, caixa.width, caixa.height), opacity: opacidade },
-      { ...medida(fim.left, fim.bottom - 4, fim.width, 1), opacity: opacidade },
+      tag.classList.contains("atual") // continua quadrado: não há palavra para sublinhar
+        ? { ...medida(fim.left, fim.top, fim.width, fim.height), opacity: opacidade }
+        : { ...medida(fim.left, fim.bottom - 4, fim.width, 1), opacity: opacidade },
     ], { duration: 450, easing: "cubic-bezier(.4, 0, .2, 1)", fill: "forwards" })
       .finished.finally(() => forma.remove());
     tag.animate([{ opacity: 0 }, { opacity: 0, offset: 0.3 }, { opacity: 1 }], { duration: 550 });
@@ -1518,6 +1630,43 @@ async function prepararAproximacao(ficha) {
   if (fora) await new Promise((r) => setTimeout(r, 90)); // um respiro entre deslizar e avançar
 }
 
+// Ficha na borda de uma fileira: na grade não há nada ao lado dela onde, de perto, aparece a anterior ou a
+// seguinte (que estão na ponta de outra fileira). Uma cópia dessa vizinha (com as folhas, se for uma pilha)
+// faz a mediação: aproximando, surge nesse lugar vazio e cresce com a câmera; afastando, encolhe até ele e some.
+const imagemDe = (ficha) => ficha.querySelector("img").getBoundingClientRect();
+
+function vizinhasNoZoom(ficha, naFicha, dePerto, afastando, opcoes) {
+  const copias = { cartas: [], animacoes: [] };
+  [ficha.previousElementSibling, ficha.nextElementSibling].forEach((vizinha, i) => {
+    if (!vizinha || !dePerto[i] || vizinha.offsetTop === ficha.offsetTop) return; // já está ao lado na grade
+    // Onde estaria se fosse vizinha também na grade, e onde fica de perto.
+    const a = { left: naFicha.left + (i ? 1 : -1) * (naFicha.width + vaoGrade), top: naFicha.top, width: naFicha.width };
+    const b = dePerto[i];
+    const carta = document.createElement("div");
+    carta.className = vizinha.classList.contains("chanfro") ? "fantasma vizinha chanfro" : "fantasma vizinha";
+    carta.ariaHidden = "true";
+    const monte = vizinha.querySelector(":scope > .monte");
+    const conteudo = (monte ?? vizinha.querySelector("img")).cloneNode(true);
+    conteudo.style.visibility = "";
+    carta.append(conteudo);
+    Object.assign(carta.style, { left: "0", top: "0", width: `${a.width}px`, zIndex: 200, transformOrigin: "0 0" });
+    document.body.append(carta);
+    const escala = b.width / a.width;
+    const quadros = Array.from({ length: 31 }, (_, n) => {
+      const e = escala ** (n / 30);
+      const parte = Math.abs(escala - 1) < 0.001 ? n / 30 : (e - 1) / (escala - 1);
+      return {
+        transform: `translate(${a.left + (b.left - a.left) * parte}px, ${a.top + (b.top - a.top) * parte}px) scale(${e})`,
+        opacity: 0.33 * Math.min(1, (n / 30) * 1.4), // de nada (na grade) à opacidade da vizinha de perto
+      };
+    });
+    copias.cartas.push(carta);
+    copias.animacoes.push(carta.animate(afastando ? quadros.reverse() : quadros, opcoes),
+                          ...morfarMontes(afastando, escala, opcoes, carta));
+  });
+  return copias;
+}
+
 async function verDeLonge(longe, escolhida) {
   if (ampliando || !alvo.children.length || longe === alvo.classList.contains("longe")) return;
   fecharRelacoes(true);
@@ -1543,6 +1692,7 @@ async function verDeLonge(longe, escolhida) {
   const opcoes = { duration: 800, easing: "cubic-bezier(.4, 0, .2, 1)", fill: "both" };
   let animacao = null;
   let juncao = [];
+  let copias = { cartas: [], animacoes: [] }; // vizinhas de outra fileira (ficha na borda)
 
   if (!animar) {
     dispor(longe, ficha);
@@ -1550,9 +1700,13 @@ async function verDeLonge(longe, escolhida) {
   } else if (longe) {
     // Afastar: monta a grade primeiro, já ampliada sobre a ficha atual, e depois recua.
     const antes = ficha.getBoundingClientRect();
+    const dePerto = [ficha.previousElementSibling, ficha.nextElementSibling].map((v) => v && imagemDe(v));
     dispor(true, ficha);
     const naGrade = ficha.getBoundingClientRect();
+    const naFicha = imagemDe(ficha);
     juncao = [...juntar(ficha, true, opcoes), ...morfarMontes(true, antes.width / naGrade.width, opcoes)];
+    copias = vizinhasNoZoom(ficha, naFicha, dePerto, true, opcoes);
+    juncao.push(...copias.animacoes);
     animacao = alvo.animate(camera(naGrade, antes, true), opcoes);
     [animacao, ...juncao].forEach((a) => a.pause());
     // Só começa a recuar com as imagens visíveis prontas (espera no máximo 0,8 s).
@@ -1572,9 +1726,11 @@ async function verDeLonge(longe, escolhida) {
     await prepararAproximacao(ficha);
     const topo = alvo.scrollTop;
     const antes = ficha.getBoundingClientRect();
+    const naFicha = imagemDe(ficha);
     alvo.classList.add("sem-transicao");
     dispor(false, ficha); // medida do destino; nada é desenhado entre as duas trocas
     const destino = ficha.getBoundingClientRect();
+    const dePerto = [ficha.previousElementSibling, ficha.nextElementSibling].map((v) => v && imagemDe(v));
     alvo.classList.add("longe");
     alvo.scrollTop = topo;
     void alvo.offsetWidth;
@@ -1583,6 +1739,8 @@ async function verDeLonge(longe, escolhida) {
     alvo.classList.add("aproximando");
     juncao = [...juntar(ficha, false, opcoes), ...morfarMontes(false, destino.width / antes.width, opcoes)];
     animacao = alvo.animate(camera(antes, destino), opcoes);
+    copias = vizinhasNoZoom(ficha, naFicha, dePerto, false, opcoes);
+    juncao.push(...copias.animacoes);
     redimensionar();
     await animacao.finished.catch(() => {});
     const quadrados = medirTags(); // como o usuário as vê no último quadro
@@ -1591,12 +1749,14 @@ async function verDeLonge(longe, escolhida) {
     juncao.forEach((a) => a.cancel());
     dispor(false, ficha);
     alvo.classList.remove("aproximando");
+    copias.cartas.forEach((carta) => carta.remove()); // as vizinhas de verdade já estão no lugar
     void alvo.offsetWidth;
     transformarTags(quadrados);
   }
 
   if (animacao) animacao.cancel();
   juncao.forEach((a) => a.cancel());
+  copias.cartas.forEach((carta) => carta.remove());
   alvo.style.scrollSnapType = "";
   alvo.classList.remove("ampliando");
   trocarIcone();
@@ -1936,7 +2096,7 @@ alvo.addEventListener("click", (ev) => {
     ev.stopPropagation();
     return;
   }
-  if (ev.target.closest("a.tag")) return;
+  if (ev.target.closest(".tag")) return;
   ev.stopPropagation();
   verDeLonge(false, ficha);
 }, true);
@@ -2089,7 +2249,7 @@ for (const figura of apresentacao.querySelectorAll(".desenhos figure")) {
   figura.addEventListener("pointerenter", () => figura.classList.add("tocando"));
   figura.addEventListener("animationiteration", (ev) => {
     // Só a animação principal de cada desenho marca o fim do ciclo.
-    if (["d-passa", "d-encolhe", "d-passeio"].includes(ev.animationName) && !figura.matches(":hover"))
+    if (["d-passa", "d-encolhe", "d-marca", "d-passeio"].includes(ev.animationName) && !figura.matches(":hover"))
       figura.classList.remove("tocando");
   });
 }

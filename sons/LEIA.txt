@@ -56,3 +56,8 @@ bat-*.wav: da pasta samples/ (bateria), colocada pelo responsável do site (orig
 aro (rimshot on 4), tom (rack tom off 5), surdo (floor tom off 5), chimbal (hihat open 2), prato (flat ride crash 2) e cúpula
 (ride bell 2). Mono, 16 bits, início aparado, encurtados e com o volume igualado. Formam a virada do botão da apresentação.
 A pasta samples/ (224 MB) não vai para o repositório.
+
+rhodes-*.mp3: jRhodes3d, de Jeffrey Learman (Rhodes Mark I Stage 73 de 1977), licença Creative Commons Atribuição 4.0
+(CC BY 4.0, https://creativecommons.org/licenses/by/4.0/), https://github.com/sfzinstruments/jlearman.jRhodes3d .
+Camada 2, mono; alterados: cortados em 3 s com fade out e convertidos para mp3. O número do arquivo é a nota MIDI.
+Usados nos acordes das fichas com link.
