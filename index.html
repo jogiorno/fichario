@@ -58,6 +58,54 @@
   </div>
   <!-- Páginas da ficha longa em foco (preenchida pelo site.js). -->
   <nav id="paginas" aria-label="Páginas da ficha" hidden></nav>
+  <!-- Apresentação: aparece na primeira visita (ou com ?apresentacao no endereço). -->
+  <div id="apresentacao" role="dialog" aria-modal="true" aria-labelledby="apresentacao-titulo" tabindex="-1" hidden>
+    <div class="folha-de-rosto">
+      <header class="capa">
+        <h1 id="apresentacao-titulo">Fichário</h1>
+        <p>Um arquivo de fichas de papel digitalizadas, em ordem cronológica. Passe por elas uma a uma, siga as ligações entre elas ou olhe todas de longe.</p>
+        <button type="button" class="comecar"><span>segure para abrir o fichário</span></button>
+      </header>
+      <section class="explicacao" aria-label="Como funciona" tabindex="0">
+      <div class="desenhos">
+        <figure>
+          <svg class="d-rolar" viewBox="0 0 240 120" aria-hidden="true">
+            <g class="fila"><g class="carta" transform="translate(-56 20)"><rect width="108" height="72"/></g><g class="carta sai" transform="translate(66 20)"><rect width="108" height="72"/><g class="acesa"><rect width="108" height="72"/><path d="M10 18h88M10 32h88M10 44h88M10 56h88"/></g></g><g class="carta entra" transform="translate(188 20)"><rect width="108" height="72"/><g class="acesa"><rect width="108" height="72"/><path d="M10 18h88M10 32h88M10 44h88M10 56h88"/></g></g><g class="carta" transform="translate(310 20)"><rect width="108" height="72"/></g></g>
+            <path d="M92 108h56M98 103l-6 5 6 5M142 103l6 5-6 5"/>
+          </svg>
+          <figcaption>uma ficha por vez</figcaption>
+        </figure>
+        <figure>
+          <svg class="d-ligadas" viewBox="0 0 240 120" aria-hidden="true">
+            <rect class="f cheia principal" x="30" y="24" width="108" height="72"/>
+            <path class="fio" d="M138 44h30M138 76h30" stroke-dasharray="3 4"/>
+            <rect class="f outra" x="168" y="28" width="48" height="32"/><rect class="f outra segunda" x="168" y="66" width="48" height="32"/>
+          </svg>
+          <figcaption>fichas ligadas</figcaption>
+        </figure>
+        <figure>
+          <svg class="d-longe" viewBox="0 0 240 120" aria-hidden="true"><g class="grade"><rect class="f" x="38" y="14" width="34" height="22"/><rect class="q" style="--i: 0" x="38" y="39" width="4" height="4" fill="#60a5fa"/><rect class="f" x="80" y="14" width="34" height="22"/><rect class="q" style="--i: 0" x="80" y="39" width="4" height="4" fill="#4ade80"/><rect class="q" style="--i: 1" x="86" y="39" width="4" height="4" fill="#facc15"/><rect class="f" x="122" y="14" width="34" height="22"/><rect class="q" style="--i: 0" x="122" y="39" width="4" height="4" fill="#f87171"/><rect class="f" x="164" y="14" width="34" height="22"/><rect class="q" style="--i: 0" x="164" y="39" width="4" height="4" fill="#facc15"/><rect class="q" style="--i: 1" x="170" y="39" width="4" height="4" fill="#d1d5db"/><rect class="f" x="38" y="45" width="34" height="22"/><rect class="q" style="--i: 0" x="38" y="70" width="4" height="4" fill="#f87171"/><rect class="q" style="--i: 1" x="44" y="70" width="4" height="4" fill="#60a5fa"/><rect class="f" x="80" y="45" width="34" height="22"/><rect class="q" style="--i: 0" x="80" y="70" width="4" height="4" fill="#4ade80"/><rect class="q" style="--i: 1" x="86" y="70" width="4" height="4" fill="#facc15"/><rect class="q" style="--i: 2" x="92" y="70" width="4" height="4" fill="#f87171"/><rect class="f" x="122" y="45" width="34" height="22"/><rect class="q" style="--i: 0" x="122" y="70" width="4" height="4" fill="#60a5fa"/><rect class="q" style="--i: 1" x="128" y="70" width="4" height="4" fill="#facc15"/><rect class="f" x="164" y="45" width="34" height="22"/><rect class="q" style="--i: 0" x="164" y="70" width="4" height="4" fill="#d1d5db"/><rect class="f" x="38" y="76" width="34" height="22"/><rect class="q" style="--i: 0" x="38" y="101" width="4" height="4" fill="#facc15"/><rect class="f" x="80" y="76" width="34" height="22"/><rect class="q" style="--i: 0" x="80" y="101" width="4" height="4" fill="#d1d5db"/><rect class="q" style="--i: 1" x="86" y="101" width="4" height="4" fill="#60a5fa"/><rect class="q" style="--i: 2" x="92" y="101" width="4" height="4" fill="#4ade80"/><rect class="f" x="122" y="76" width="34" height="22"/><rect class="q" style="--i: 0" x="122" y="101" width="4" height="4" fill="#4ade80"/><rect class="f" x="164" y="76" width="34" height="22"/><rect class="q" style="--i: 0" x="164" y="101" width="4" height="4" fill="#f87171"/><rect class="q" style="--i: 1" x="170" y="101" width="4" height="4" fill="#facc15"/><rect class="q" style="--i: 2" x="176" y="101" width="4" height="4" fill="#60a5fa"/></g></svg>
+          <figcaption>todas de longe</figcaption>
+        </figure>
+      </div>
+
+      <h2>O que dá para fazer</h2>
+      <dl>
+        <div><dt>rolar</dt><dd>Cada giro da roda do mouse passa uma ficha.</dd></div>
+        <div><dt>virar</dt><dd>Clique numa ficha com verso.</dd></div>
+        <div><dt>folhear</dt><dd>Numa pilha, os números no canto superior esquerdo trocam a página.</dd></div>
+        <div><dt>relacionar</dt><dd>O ícone de elos mostra as fichas ligadas; a seta abre uma delas e a miniatura traz de volta.</dd></div>
+        <div><dt>filtrar</dt><dd>Clique numa tag. O botão do canto inferior esquerdo volta a todas.</dd></div>
+        <div><dt>afastar</dt><dd>O botão do canto inferior direito mostra todas as fichas.</dd></div>
+        <div><dt>buscar</dt><dd>A lupa procura por tag ou código; com + as tags se combinam.</dd></div>
+        <div><dt>silenciar</dt><dd>O alto-falante liga e desliga os sons.</dd></div>
+      </dl>
+
+      <h2>Tags</h2>
+      <ul class="legenda-das-tags"></ul>
+      </section>
+    </div>
+  </div>
   <script src="site.js"></script>
 </body>
 </html>

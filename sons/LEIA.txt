@@ -42,3 +42,17 @@ virada.wav: de "turn off snares 1.wav", colocado na pasta pelo responsável do s
 ligar.wav: de "turn snare on 2.wav", colocado na pasta pelo responsável do site (origem e licença a confirmar). Mono, 16 bits,
 silêncio das pontas aparado e volume igualado ao do bumbo. Toca ao clicar no botão do índice na visão de longe (zoom out);
 na visão de uma ficha, o botão toca virada.wav.
+
+piano-*.mp3: Salamander Grand Piano, de Alexander Holm, licença Creative Commons Atribuição 3.0 (CC BY 3.0,
+https://creativecommons.org/licenses/by/3.0/). Arquivos em mp3 obtidos de https://tonejs.github.io/audio/salamander/ ,
+sem alteração. Usados no acorde da apresentação, só afinados por velocidade, sem efeitos.
+
+bop.wav: de "bop kick - snares off - 5.wav", colocado na pasta pelo responsável do site (origem e licença a confirmar). Mono,
+16 bits, silêncio das pontas aparado e volume igualado ao do bumbo. 
+caixa.wav: de "snare - snares on - 9.wav", colocado na pasta pelo responsável do site (origem e licença a confirmar). Mono,
+16 bits, silêncio das pontas aparado e volume igualado ao do bumbo. Notas fantasmas na virada do botão da apresentação.
+
+bat-*.wav: da pasta samples/ (bateria), colocada pelo responsável do site (origem e licença a confirmar): bumbo (bop kick off 5),
+aro (rimshot on 4), tom (rack tom off 5), surdo (floor tom off 5), chimbal (hihat open 2), prato (flat ride crash 2) e cúpula
+(ride bell 2). Mono, 16 bits, início aparado, encurtados e com o volume igualado. Formam a virada do botão da apresentação.
+A pasta samples/ (224 MB) não vai para o repositório.

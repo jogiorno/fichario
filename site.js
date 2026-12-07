@@ -233,6 +233,32 @@ function abrirRelacoes(id, ficha) {
   // Abaixo da ficha grande, alinhado à borda direita dela (o botão tem 46 px; a folga passa do monte).
   Object.assign(seta.style, { left: `${principal - 46}px`, top: `${maior.y + principal / 1.5 + 14}px` });
 
+  // Fios tracejados de cada relacionada até a ficha raiz, por trás das cartas (aparecem nos vãos).
+  const fios = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  fios.setAttribute("class", "fios");
+  fios.setAttribute("aria-hidden", "true");
+  const ligarFios = () => {
+    const lugar = (carta) => {
+      const x = parseFloat(carta.style.left);
+      const w = parseFloat(carta.style.width);
+      return { x, w, y: parseFloat(carta.style.top) + w / 3, grande: carta.classList.contains("maior") };
+    };
+    const [raiz, ...demais] = cartas.map(lugar);
+    fios.replaceChildren(...demais.map((outra) => {
+      let desenho;
+      if (raiz.grande || outra.grande) { // reta entre a grande (borda direita) e a pequena (borda esquerda)
+        const [g, p] = raiz.grande ? [raiz, outra] : [outra, raiz];
+        desenho = `M${p.x} ${p.y}L${g.x + g.w} ${g.y}`;
+      } else { // entre duas pequenas: um arco pela esquerda, sem passar por cima das cartas e dos códigos
+        const folga = Math.min(26, 12 + Math.abs(outra.y - raiz.y) * 0.03); // curta: o código vertical fica ao lado
+        desenho = `M${outra.x} ${outra.y}C${outra.x - folga} ${outra.y} ${raiz.x - folga} ${raiz.y} ${raiz.x} ${raiz.y}`;
+      }
+      const fio = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      fio.setAttribute("d", desenho);
+      return fio;
+    }));
+  };
+
   let emDestaque; // carta que está no lugar maior
   const destacarCarta = (carta) => {
     emDestaque = carta;
@@ -295,10 +321,12 @@ function abrirRelacoes(id, ficha) {
       ocultarEnquanto(b, vinda);
       ocultarEnquanto(codigoDaFicha, vinda);
       ocultarEnquanto(seta, vinda); // reaparece quando a ficha chega
+      ligarFios(); // já nos lugares novos
+      ocultarEnquanto(fios, vinda);
     });
     return b;
   });
-  painel.append(...cartas, seta);
+  painel.append(fios, ...cartas, seta);
   ficha.append(painel);
   imagem.style.visibility = "hidden";
   aberta = { ficha, painel, original: cartas[0], cheia: { x: 0, y: 0, w: W }, codigo: textoDoCodigo(original) };
@@ -309,6 +337,8 @@ function abrirRelacoes(id, ficha) {
   destacarCarta(cartas[0]);
   pousar(cartas[0], maior, 500);
   cartas.slice(1).forEach((carta, i) => pousar(carta, menores[i]));
+  ligarFios();
+  if (!semMovimento()) fios.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, delay: 480, fill: "backwards" });
 
   // O código acompanha a borda direita e a base da ficha maior.
   const junto = `translate(${principal - W}px, ${-maior.y}px) rotate(180deg)`;
@@ -339,7 +369,7 @@ function fecharRelacoes(imediato) {
   if (imediato === true || semMovimento()) return terminar();
   painel.inert = true;
   codigoDaFicha.animate([{ transform: junto }, { transform: "rotate(180deg)" }], { duration: 420, easing: SUAVE });
-  for (const outra of painel.querySelectorAll(".elo, .ir")) {
+  for (const outra of painel.querySelectorAll(".elo, .ir, .fios")) {
     if (outra !== original) outra.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, fill: "forwards" });
   }
   original.classList.add("maior"); // volta por cima das outras
@@ -432,7 +462,8 @@ for (const tipo of ["wheel", "touchmove"]) {
 // Desenha as fichas pedidas pelo endereço (todas, ou as de uma tag).
 // ---- Sons (CC0, de kenney.nl, com bitcrush e modulação de frequência; ver sons/LEIA.txt) ----
 const SONS = ["pagina-1", "pagina-2", "pagina-3", "pagina-original-2", "pagina-original-3",
-  "embaralhar", "espalhar", "baixo-re", "bumbo", "hihat", "snare", "ride", "virada", "ligar"];
+  "embaralhar", "espalhar", "baixo-re", "bumbo", "hihat", "snare", "ride", "virada", "ligar", "bop", "caixa",
+  "bat-bumbo", "bat-aro", "bat-tom", "bat-surdo", "bat-chimbal", "bat-prato", "bat-cupula"];
 const ContextoDeAudio = window.AudioContext ?? window.webkitAudioContext;
 const audio = ContextoDeAudio ? new ContextoDeAudio() : null;
 const amostras = new Map();
@@ -2047,6 +2078,313 @@ document.addEventListener("click", (ev) => {
   if (!busca.contains(ev.target) || ev.target.closest("a.tag")) setTimeout(() => alternarBusca(false));
 });
 
+// ---- Apresentação da primeira visita ----
+const apresentacao = document.getElementById("apresentacao");
+let primeiraVisita = new URLSearchParams(location.search).has("apresentacao");
+try { primeiraVisita ||= localStorage.getItem("apresentacao") !== "vista"; } catch { primeiraVisita = true; }
+const porTras = () => [...document.body.children].filter((e) => e !== apresentacao && e.id !== "entrada" && e.tagName !== "SCRIPT");
+
+// Diagramas: o mouse por cima liga a animação; depois de sair, ela só para ao fim do ciclo.
+for (const figura of apresentacao.querySelectorAll(".desenhos figure")) {
+  figura.addEventListener("pointerenter", () => figura.classList.add("tocando"));
+  figura.addEventListener("animationiteration", (ev) => {
+    // Só a animação principal de cada desenho marca o fim do ciclo.
+    if (["d-passa", "d-encolhe", "d-passeio"].includes(ev.animationName) && !figura.matches(":hover"))
+      figura.classList.remove("tocando");
+  });
+}
+
+function apresentar(aoFechar) {
+  apresentacao.querySelector(".legenda-das-tags").replaceChildren(...[...tags.values()].map((t) => {
+    const item = document.createElement("li");
+    const cor = document.createElement("i");
+    cor.style.background = t.cor;
+    item.append(cor, t.nome);
+    return item;
+  }));
+  porTras().forEach((e) => (e.inert = true));
+  apresentacao.hidden = false;
+  montarVirada();
+  fecharApresentacao = () => {
+    fecharApresentacao = null;
+    try { localStorage.setItem("apresentacao", "vista"); } catch {} // navegação privada
+    porTras().forEach((e) => (e.inert = false));
+    apresentacao.classList.add("saindo");
+    setTimeout(() => {
+      apresentacao.hidden = true;
+      alvo.focus();
+      aoFechar();
+    }, 600);
+  };
+}
+
+// O botão precisa ser segurado: enquanto isso ele se preenche e soa uma virada de bateria. Soltar antes do
+// fim rebobina a virada; no fim, cai o prato e a apresentação abre.
+let fecharApresentacao = null;
+const comecar = apresentacao.querySelector(".comecar");
+const SEGURAR = 0.8; // s (a transição do preenchimento, no estilo.css, tem a mesma duração)
+const PASSO = SEGURAR / 8; // oito tempos iguais, de 0,1 s, e a chegada no nono
+const VIRADA_DO_BOTAO = [ // [amostra, instante (s), volume, velocidade, lado, abafar depois de (s)]
+  ["bat-bumbo", 0, 0.34, 1, 0],
+  ["caixa", PASSO, 0.06, 1.05, -0.15],     // caixa leve...
+  ["bat-aro", 2 * PASSO, 0.2, 1, -0.15],   // ...e o aro no tempo forte
+  ["caixa", 3 * PASSO, 0.06, 1.05, -0.15],
+  ["bat-tom", 4 * PASSO, 0.22, 1.12, -0.35], // descendo, um por tempo, com o bumbo marcando a metade
+  ["bat-bumbo", 4 * PASSO, 0.24, 1, 0],
+  ["bat-tom", 5 * PASSO, 0.18, 0.94, -0.1],
+  ["bat-surdo", 6 * PASSO, 0.25, 1.08, 0.25],
+  ["bat-surdo", 7 * PASSO, 0.2, 0.86, 0.45],
+  ["bat-bumbo", SEGURAR, 0.4, 0.9, 0],       // a chegada
+  ["bat-prato", SEGURAR, 0.2, 1, 0.3],
+  ["bat-cupula", SEGURAR + 2 * PASSO, 0.07, 1, -0.4], // e um toque na cúpula, no tempo
+];
+let segurando = null; // { espera, fonte, inicio } enquanto o botão está pressionado
+
+// A virada é mixada uma vez só numa gravação (e na cópia de trás para a frente), para que soltar o botão
+// possa tocá-la ao contrário a partir do ponto onde estava.
+let mixDaVirada = null; // { ida, volta }
+async function montarVirada() {
+  if (mixDaVirada || !audio) return;
+  if (!VIRADA_DO_BOTAO.every(([nome]) => amostras.has(nome))) return void setTimeout(montarVirada, 200);
+  const taxa = audio.sampleRate;
+  // "macio": o ataque de cada golpe sobe em 20 ms. De trás para a frente, um ataque seco vira um corte, e estala.
+  const mixar = (macio) => {
+    const fora = new OfflineAudioContext(2, Math.ceil((SEGURAR + 3.8) * taxa), taxa);
+    for (const [nome, instante, volume, velocidade, lado, abafar] of VIRADA_DO_BOTAO) {
+      const fonte = fora.createBufferSource();
+      const nivel = fora.createGain();
+      const pan = fora.createStereoPanner();
+      fonte.buffer = amostras.get(nome);
+      fonte.playbackRate.value = velocidade;
+      if (macio) {
+        nivel.gain.setValueAtTime(0, instante);
+        nivel.gain.linearRampToValueAtTime(volume, instante + 0.02);
+      } else {
+        nivel.gain.setValueAtTime(volume, instante);
+      }
+      if (abafar) nivel.gain.setTargetAtTime(0, instante + abafar, 0.012);
+      pan.pan.value = lado;
+      fonte.connect(nivel).connect(pan).connect(fora.destination);
+      fonte.start(instante);
+    }
+    return fora.startRendering();
+  };
+  const [ida, macia] = await Promise.all([mixar(false), mixar(true)]);
+  const volta = audio.createBuffer(2, ida.length, taxa);
+  for (let canal = 0; canal < 2; canal++) volta.getChannelData(canal).set(macia.getChannelData(canal).slice().reverse());
+  mixDaVirada = { ida, volta };
+}
+
+let rebobinando = null; // a virada ao contrário que está soando
+function tocarVirada(buffer, desde, dura) {
+  const fonte = audio.createBufferSource();
+  const nivel = audio.createGain();
+  fonte.buffer = buffer;
+  fonte.connect(nivel).connect(mestre);
+  fonte.start(0, desde, dura);
+  return { fonte, nivel };
+}
+// A volta é aérea e macia: sem os graves nem os agudos estridentes, com uma cauda de reverberação, e vai sumindo até o fim.
+function rebobinar(tocou) {
+  const fonte = audio.createBufferSource();
+  const semGraves = audio.createBiquadFilter();
+  const semAgudos = audio.createBiquadFilter();
+  const some = audio.createGain();
+  const nivel = audio.createGain(); // usado só para calar, se o botão for pressionado de novo
+  const sala = audio.createConvolver();
+  const molhado = audio.createGain();
+  const agora = audio.currentTime;
+  fonte.buffer = mixDaVirada.volta;
+  semGraves.type = "highpass";
+  semGraves.frequency.value = 300;
+  semAgudos.type = "lowpass";
+  semAgudos.frequency.value = 2600;
+  semAgudos.Q.value = 0; // sem pico no corte
+  some.gain.setValueAtTime(0, agora); // entra em 30 ms (o trecho começa no meio de uma onda) e vai sumindo
+  some.gain.linearRampToValueAtTime(1, agora + Math.min(0.03, tocou / 3));
+  some.gain.linearRampToValueAtTime(0, agora + tocou);
+  const cauda = audio.createBuffer(2, Math.round(audio.sampleRate * 1.6), audio.sampleRate);
+  for (let canal = 0; canal < 2; canal++) {
+    const dados = cauda.getChannelData(canal);
+    for (let i = 0; i < dados.length; i++) dados[i] = (Math.random() * 2 - 1) * (1 - i / dados.length) ** 3;
+  }
+  sala.buffer = cauda;
+  molhado.gain.value = 0.7;
+  fonte.connect(semGraves).connect(semAgudos).connect(some).connect(nivel);
+  nivel.connect(mestre);
+  nivel.connect(sala).connect(molhado).connect(mestre);
+  fonte.start(agora, mixDaVirada.volta.duration - tocou, tocou);
+  // Calar derruba também a cauda.
+  return { fonte, nivel: molhado, seco: nivel };
+}
+
+function calar(som) {
+  if (!som) return;
+  som.nivel.gain.setTargetAtTime(0, audio.currentTime, 0.012); // sem estalo
+  som.seco?.gain.setTargetAtTime(0, audio.currentTime, 0.012);
+  som.fonte.stop(audio.currentTime + 0.09);
+}
+
+function pressionar() {
+  if (segurando || !fecharApresentacao) return;
+  comecar.classList.add("pressionado");
+  if (audio?.state === "suspended") audio.resume();
+  calar(rebobinando);
+  rebobinando = null;
+  segurando = {
+    som: mixDaVirada && tocarVirada(mixDaVirada.ida, 0),
+    inicio: audio?.currentTime,
+    espera: setTimeout(() => {
+      segurando = null; // a chegada e o prato ficam soando
+      fecharApresentacao?.();
+    }, SEGURAR * 1000),
+  };
+}
+
+function soltar() {
+  comecar.classList.toggle("pressionado", !fecharApresentacao); // fica cheio se já abriu
+  if (!segurando) return;
+  const { espera, som, inicio } = segurando;
+  segurando = null;
+  clearTimeout(espera);
+  if (!som) return;
+  calar(som);
+  // Do ponto onde parou de volta ao começo.
+  const tocou = Math.min(audio.currentTime - inicio, SEGURAR);
+  if (tocou > 0.02) rebobinando = rebobinar(tocou);
+}
+
+comecar.addEventListener("pointerdown", (ev) => { if (ev.button === 0) pressionar(); });
+for (const tipo of ["pointerup", "pointerleave", "pointercancel", "blur"]) comecar.addEventListener(tipo, soltar);
+comecar.addEventListener("contextmenu", (ev) => ev.preventDefault()); // toque longo no celular
+comecar.addEventListener("keydown", (ev) => {
+  if (ev.key !== "Enter" && ev.key !== " ") return;
+  ev.preventDefault();
+  if (!ev.repeat) pressionar();
+});
+comecar.addEventListener("keyup", soltar);
+addEventListener("keydown", (ev) => {
+  if (ev.key === "Escape" && !apresentacao.hidden) fecharApresentacao?.(); // saída rápida pelo teclado
+});
+
+// Piano gravado (Salamander Grand Piano, ver sons/LEIA.txt): cada nota usa a amostra mais próxima, com a
+// velocidade ajustada. Só é baixado quando a apresentação vai aparecer.
+const NOTAS_DO_PIANO = { 54: "Fs3", 60: "C4", 63: "Ds4", 69: "A4", 72: "C5", 78: "Fs5" };
+const amostrasDoPiano = new Map();
+const pianoPronto = primeiraVisita && audio
+  ? Promise.all(Object.entries(NOTAS_DO_PIANO).map(([midi, nome]) => fetch(`sons/piano-${nome}.mp3`)
+      .then((r) => r.arrayBuffer())
+      .then((dados) => audio.decodeAudioData(dados))
+      .then((b) => amostrasDoPiano.set(Number(midi), b))
+      .catch(() => {})))
+  : Promise.resolve();
+
+function piano(midi, inicio, volume, lado, curta) {
+  const [perto] = [...amostrasDoPiano.keys()].sort((a, b) => Math.abs(a - midi) - Math.abs(b - midi));
+  if (perto === undefined) return;
+  const nota = audio.createBufferSource();
+  const nivel = audio.createGain();
+  const pan = audio.createStereoPanner();
+  nota.buffer = amostrasDoPiano.get(perto);
+  nota.playbackRate.value = 2 ** ((midi - perto) / 12);
+  // Sustentada: o volume sobe aos poucos, compensando a queda natural da gravação, e só some no fim.
+  nivel.gain.setValueAtTime(volume, inicio);
+  if (curta) { // abafada logo, como numa tecla solta
+    nivel.gain.setTargetAtTime(0, inicio + curta, 0.04);
+  } else {
+    nivel.gain.setValueAtTime(volume, inicio + 0.3);
+    nivel.gain.exponentialRampToValueAtTime(volume * 6, inicio + 7);
+    nivel.gain.linearRampToValueAtTime(0, inicio + 12);
+  }
+  pan.pan.value = lado;
+  nota.connect(nivel).connect(pan).connect(mestre);
+  nota.start(inicio);
+  nota.stop(inicio + (curta ? curta + 0.4 : 12));
+  return nivel;
+}
+
+// Som de abertura, sem efeitos, diferente a cada vez: um acorde de ré no piano, sem a fundamental, que pode
+// ser de sétima, de nona ou com 13, e às vezes se transforma em outro; as notas saem juntas, todas
+// arpejadas ou só algumas; às vezes há um trinado. Por cima, o fá natural (blue note) contra o fá# do
+// acorde. O contrabaixo gravado faz a fundamental.
+const ACORDES_DE_ABERTURA = {
+  setima: [54, 57, 60, 62],      // fá# lá dó ré
+  nona: [54, 60, 64, 69],        // fá# dó mi lá
+  treze: [54, 60, 64, 69, 71],   // fá# dó mi lá si
+};
+// De que acorde se parte e em qual se chega (um só = não muda).
+const PERCURSOS = [["setima"], ["nona"], ["treze"], ["setima", "nona"], ["setima", "nona"], ["treze", "nona"], ["treze", "setima"]];
+const sortear = (lista) => lista[Math.floor(Math.random() * lista.length)];
+
+function acordeDeAbertura() {
+  if (audio?.state !== "running") return;
+  const agora = audio.currentTime + 0.05;
+  const [primeiro, depois] = sortear(PERCURSOS);
+  const modo = sortear(["junto", "arpejo", "algumas"]);
+  const soando = new Map(); // nota -> volume dela, para abafar na mudança
+
+  const tocar = (notas, quando) => {
+    let atraso = 0;
+    notas.forEach((midi, i) => {
+      const solta = modo === "arpejo" || (modo === "algumas" && Math.random() < 0.4);
+      if (solta) atraso += 0.09 + Math.random() * 0.1;
+      const inicio = quando + (solta ? atraso : Math.random() * 0.015);
+      soando.set(midi, { nivel: piano(midi, inicio, 0.16, -0.5 + i * 0.25), inicio });
+    });
+  };
+  tocar(ACORDES_DE_ABERTURA[primeiro], agora);
+
+  // Mudança de acorde: saem as notas que não pertencem ao novo e entram só as que faltam.
+  const muda = agora + 1.5 + Math.random() * 0.8;
+  if (depois) {
+    const novas = ACORDES_DE_ABERTURA[depois];
+    for (const [midi, { nivel }] of soando) {
+      if (novas.includes(midi) || !nivel) continue;
+      nivel.gain.cancelScheduledValues(muda);
+      nivel.gain.setTargetAtTime(0, muda, 0.08);
+    }
+    tocar(novas.filter((midi) => !soando.has(midi)), muda);
+  }
+
+  // Cacho: o fá natural, em uma ou duas oitavas.
+  sortear([[65, 77], [65], [77]]).forEach((midi) =>
+    piano(midi, agora + 0.2 + Math.random() * 0.14, 0.1, Math.random() * 1.4 - 0.7));
+
+  // Trinado discreto (em um terço das vezes): quase sempre breve, de 3 a 5 notas; em alguns casos vai
+  // morrendo, com mais notas, cada vez mais fracas e espaçadas.
+  if (Math.random() < 0.35) {
+    const [a, b] = sortear([[76, 77], [74, 76], [71, 72], [81, 83]]);
+    const morrendo = Math.random() < 0.4;
+    const quantas = morrendo ? 7 + Math.floor(Math.random() * 3) : 3 + Math.floor(Math.random() * 3);
+    const lado = Math.random() * 1.2 - 0.6;
+    let quando = (depois ? muda : agora) + 0.5 + Math.random() * 0.8;
+    let passo = 0.07 + Math.random() * 0.02; // s por nota
+    for (let i = 0; i < quantas; i++) {
+      const volume = 0.028 * (morrendo ? 0.72 ** i : 1);
+      piano(i % 2 ? b : a, quando, volume, lado, passo);
+      quando += passo;
+      if (morrendo) passo *= 1.13;
+    }
+  }
+  const dura = (depois ? muda - agora : 0) + 12; // s: as notas do piano somem 12 s depois de tocadas
+  if (!amostras.has("baixo-re")) return dura;
+  const baixo = audio.createBufferSource();
+  const nivel = audio.createGain();
+  baixo.buffer = amostras.get("baixo-re"); // ré (D2)
+  baixo.playbackRate.value = 0.5; // uma oitava abaixo
+  nivel.gain.value = 0.3;
+  baixo.connect(nivel).connect(mestre);
+  baixo.start(agora);
+  return dura;
+}
+
+// O botão de abrir só aparece quando o acorde termina de soar (com o som desligado ou sem áudio, na hora).
+function mostrarBotaoNoFim(dura) {
+  let mudo = false;
+  try { mudo = localStorage.getItem("som") === "desligado"; } catch {}
+  setTimeout(() => comecar.classList.add("pronto"), mudo ? 0 : (dura ?? 0) * 1000);
+}
+
 const entrada = document.getElementById("entrada");
 let entrou = false;
 function entrar() {
@@ -2060,11 +2398,17 @@ function entrar() {
     else if (ficha.querySelector(":scope > .monte")) cachoDaPilha(acervo.find((f) => f.id === ficha.dataset.id)?.paginas.length);
     else clique();
   };
-  audio?.resume().then(acendeu).catch(() => {});
+  if (primeiraVisita) {
+    apresentar(acendeu); // o som da ficha em foco fica para quando a apresentação fechar
+    if (audio) audio.resume().then(() => pianoPronto).then(acordeDeAbertura).then(mostrarBotaoNoFim).catch(() => mostrarBotaoNoFim());
+    else mostrarBotaoNoFim();
+  } else {
+    audio?.resume().then(acendeu).catch(() => {});
+  }
   entrada.classList.add("saindo");
   setTimeout(() => {
     entrada.remove();
-    alvo.focus();
+    (apresentacao.hidden ? alvo : apresentacao).focus();
   }, 900);
 }
 entrada.addEventListener("click", entrar);

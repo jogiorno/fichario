@@ -45,7 +45,7 @@ article img, .fantasma img { aspect-ratio: 3 / 2; object-fit: cover; }
 @media (hover: none) { .face::after { opacity: 1; } } /* telas de toque não têm "passar o mouse" */
 
 /* Lista horizontal de tags (rola para o lado se não couber). */
-.tags { display: flex; gap: 1.25rem; overflow-x: auto; height: var(--faixa);
+.tags { display: flex; gap: 1.25rem; overflow-x: auto; overflow-y: hidden; /* sem barra vertical enquanto as palavras saem */ height: var(--faixa);
         /* Margem obrigatória entre ficha e tags: 10px livres mesmo abaixo de um monte. */
         padding: calc(var(--largura) * 0.018 + 10px) 0 4px; }
 .tag { flex: none; font: 400 1.5rem/1.25 "EB Garamond", Garamond, serif;
@@ -307,3 +307,109 @@ main:not(.aceso) ~ #tag-aberta, main.ampliando ~ #tag-aberta { opacity: 0; trans
 main.isolado article:not(.destaque) { visibility: hidden; opacity: 0; } /* ao sair, o fade de opacity das fichas as traz de volta */
 /* Na ficha isolada o botão de zoom some. */
 body:has(main.isolado) #longe { display: none; }
+
+/* Apresentação da primeira visita: abaixo da abertura escura (z-index 1000) e acima de todo o resto. */
+#apresentacao { position: fixed; inset: 0; z-index: 900; overflow: hidden; background: #161616; color: #bbb; outline: none;
+                font: 400 1.15rem/1.45 "EB Garamond", Garamond, serif; transition: opacity .6s; }
+#apresentacao[hidden] { display: none; }
+#apresentacao.saindo { opacity: 0; pointer-events: none; }
+/* Dois lados: à esquerda o título e o subtítulo, grandes; à direita a explicação, que rola sozinha. */
+.folha-de-rosto { display: grid; grid-template-columns: 1fr 1fr; height: 100%; }
+.capa { display: flex; flex-direction: column; justify-content: center; padding: 2rem 4vw; border-right: 1px solid #2a2a2a; overflow-y: auto; }
+.explicacao { overflow-y: auto; padding: 3rem 4vw; outline: none; }
+.folha-de-rosto h1 { margin: 0 0 1.5rem; color: #eee; font-weight: 400; font-size: clamp(3.5rem, 10vw, 11rem); line-height: .95; }
+.folha-de-rosto h2 { margin: 2rem 0 .8rem; color: #777; font: 300 12px/1 "Iosevka Charon Mono", ui-monospace, monospace; }
+.folha-de-rosto p { margin: 0; max-width: 22ch; font-size: clamp(1.4rem, 2.6vw, 2.6rem); line-height: 1.25; }
+.desenhos { display: grid; grid-template-columns: 1fr; gap: 2.5rem; margin-bottom: 3rem; }
+.desenhos figure { margin: 0; }
+.desenhos svg { display: block; width: 100%; fill: none; stroke: #bbb; stroke-width: 1; }
+.desenhos .f { fill: #161616; }
+.desenhos .cheia { fill: #eee; stroke: #eee; }
+.desenhos .apagada { stroke: #555; }
+.desenhos figcaption, .folha-de-rosto dt { font: 300 12px/1.8 "Iosevka Charon Mono", ui-monospace, monospace; }
+.desenhos figcaption { text-align: center; }
+.folha-de-rosto dl { margin: 0; }
+.folha-de-rosto dl div { display: grid; grid-template-columns: 7rem 1fr; align-items: baseline; padding: .25rem 0; border-top: 1px solid #2a2a2a; }
+.folha-de-rosto dt { color: #eee; }
+.folha-de-rosto dd { margin: 0; }
+.legenda-das-tags { display: flex; flex-wrap: wrap; gap: .6rem 1.5rem; margin: 0; padding: 0; list-style: none; }
+.legenda-das-tags li { display: flex; align-items: center; gap: .5rem; }
+.legenda-das-tags i { width: 12px; height: 12px; }
+.comecar { display: block; align-self: flex-start; flex: none; margin: 3rem 0 0; padding: .7rem 1.6rem; border: 1px solid #bbb; border-radius: 2rem; background: none;
+           color: #eee; cursor: pointer; font: 300 13px/1 "Iosevka Charon Mono", ui-monospace, monospace; }
+.comecar:hover, .comecar:focus-visible { border-color: #fff; }
+/* Escondido (mas guardando o lugar) até o acorde terminar; depois surge num fade. */
+.comecar:not(.pronto) { visibility: hidden; opacity: 0; }
+.comecar.pronto { animation: comecar-surge 1s ease-in; }
+@keyframes comecar-surge { from { opacity: 0; } }
+/* Segurando: o botão afunda e se preenche da esquerda para a direita (0,8 s, como SEGURAR no site.js). */
+.comecar { position: relative; overflow: hidden; isolation: isolate; touch-action: none; transition: transform .15s; }
+.comecar::before { content: ""; position: absolute; inset: 0; z-index: -1; background: #eee; transform: scaleX(0); transform-origin: left;
+                   transition: transform .2s; }
+.comecar.pressionado { transform: scale(.96); }
+.comecar.pressionado::before { transform: scaleX(1); transition: transform .8s linear; }
+.comecar span { mix-blend-mode: difference; }
+@media (prefers-reduced-motion: reduce) { #apresentacao { transition: none; } }
+/* Tela estreita: um lado em cima do outro, e a página inteira rola. */
+@media (max-width: 760px) {
+  #apresentacao { overflow-y: auto; }
+  .folha-de-rosto { display: block; height: auto; }
+  .capa { min-height: 100dvh; border-right: 0; padding: 2rem 1.5rem; }
+  .explicacao { overflow: visible; padding: 2rem 1.5rem; }
+}
+
+/* Diagramas: parados até o mouse passar por cima; aí cada um repete o gesto que representa. Saindo o
+   mouse, o ciclo em andamento termina (a classe "tocando" é posta e tirada no site.js). */
+/* Cada ficha é um contorno apagado, sem pautas; as duas que trocam de lugar têm por cima a versão acesa,
+   que aparece e some só por opacidade (pautas mudando de claras para escuras sumiam no meio do caminho). */
+.d-rolar .carta rect { fill: none; stroke: #555; }
+.d-rolar .acesa rect { fill: #eee; stroke: #eee; }
+.d-rolar .acesa path { stroke: #161616; }
+.d-rolar .entra .acesa { opacity: 0; }
+figure.tocando .d-rolar .fila { animation: d-passa 1.6s cubic-bezier(.4, 0, .2, 1) infinite; will-change: transform; }
+figure.tocando .d-rolar .sai .acesa { animation: d-apaga 1.6s cubic-bezier(.4, 0, .2, 1) infinite; }
+figure.tocando .d-rolar .entra .acesa { animation: d-acende 1.6s cubic-bezier(.4, 0, .2, 1) infinite; }
+@keyframes d-passa { 0%, 30% { transform: translateX(0); } 80%, 100% { transform: translateX(-122px); } }
+@keyframes d-apaga { 0%, 30% { opacity: 1; } 80%, 100% { opacity: 0; } }
+@keyframes d-acende { 0%, 30% { opacity: 0; } 80%, 100% { opacity: 1; } }
+
+/* Ligadas: as relacionadas saem de trás da principal e os fios tracejados correm. */
+figure.tocando .d-ligadas .principal { animation: d-encolhe 2.4s cubic-bezier(.4, 0, .2, 1) infinite; transform-origin: 30px 60px; }
+figure.tocando .d-ligadas .outra { animation: d-surge 2.4s cubic-bezier(.4, 0, .2, 1) infinite both; }
+figure.tocando .d-ligadas .segunda { animation-delay: .15s; }
+figure.tocando .d-ligadas .fio { animation: d-corre .5s linear infinite; }
+@keyframes d-encolhe { 0%, 80%, 100% { transform: none; } 20%, 60% { transform: scale(.92); } }
+@keyframes d-surge { 0%, 10%, 55%, 100% { transform: none; opacity: 1; } 22% { transform: translateX(-30px); opacity: 0; } }
+@keyframes d-corre { to { stroke-dashoffset: -7px; } }
+
+/* De longe: aproxima-se de uma ficha (os quadrados das tags viram linhas, como as tags por extenso),
+   passa para a do lado e então se afasta até a grade inteira. */
+.d-longe { overflow: hidden; }
+.d-longe .grade { transform-origin: 0 0; }
+.d-longe .f { vector-effect: non-scaling-stroke; }
+.d-longe .q { stroke: none; transform-box: fill-box; transform-origin: left center; }
+figure.tocando .d-longe .grade { animation: d-passeio 4.5s cubic-bezier(.4, 0, .2, 1) infinite; }
+figure.tocando .d-longe .q { animation: d-linha 4.5s cubic-bezier(.4, 0, .2, 1) infinite; }
+@keyframes d-passeio {
+  0%, 8%, 94%, 100% { transform: translate(0, 0) scale(1); }
+  26%, 40% { transform: translate(-190.4px, -119.2px) scale(3.2); } /* a segunda ficha da fileira do meio no centro */
+  56%, 70% { transform: translate(-324.8px, -119.2px) scale(3.2); } /* a do lado */
+}
+@keyframes d-linha {
+  0%, 8%, 94%, 100% { transform: translateX(0) scale(1, 1); }
+  26%, 70% { transform: translateX(calc(var(--i) * 5px)) scale(2.2, .22); }
+}
+
+@media (prefers-reduced-motion: reduce) { .desenhos figure.tocando * { animation: none !important; } }
+
+/* 30 s depois de o botão aparecer, todo o resto vai se apagando até sumir (15 s), e ele cresce no mesmo tempo. */
+#apresentacao:has(.comecar.pronto) :is(.capa > h1, .capa > p, .explicacao) { opacity: 0; transition: opacity 15s linear 30s; }
+#apresentacao:has(.comecar.pronto) .capa { border-color: transparent; transition: border-color 15s linear 30s; }
+.comecar.pronto { scale: 2; transform-origin: left center; transition: transform .15s, scale 15s linear 30s; }
+@media (max-width: 760px) { .comecar.pronto { scale: 1.35; } }
+
+/* Fios das relacionadas até a ficha raiz: tracejados, correndo em direção a ela. */
+.relacionadas .fios { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; transition: opacity .2s; }
+.relacionadas .fios.movendo { opacity: 0; transition: none; }
+.relacionadas .fios path { fill: none; stroke: #fff; stroke-opacity: .28; stroke-width: 1.5px; stroke-dasharray: 6 5; animation: contorno-gira .7s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .relacionadas .fios path { animation: none; } }

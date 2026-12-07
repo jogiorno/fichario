@@ -58,7 +58,7 @@ ligação vale nos dois sentidos.
 ```
 
 Na visão de uma ficha, o ícone de elos (à direita, na altura das tags) encolhe a ficha e mostra
-as relacionadas ao lado, e vira um botão de voltar; as tags por extenso somem até sair. Clicar numa relacionada a troca de lugar com a
+as relacionadas ao lado, ligadas à ficha raiz por linhas tracejadas, e vira um botão de voltar; as tags por extenso somem até sair. Clicar numa relacionada a troca de lugar com a
 maior; a seta ao lado leva até ela.
 
 Ao clicar na seta que leva a uma relacionada, a ficha abre isolada: as outras somem, a rolagem e o botão de zoom ficam desligados, e a ficha
@@ -76,6 +76,14 @@ Quando um assunto ocupa mais de um papel, cadastre uma única ficha com `"pagina
 
 Ela aparece como um monte. Na visão de uma ficha, os números no canto superior esquerdo trocam
 a página. Um bloco não pode ter `"verso"`.
+
+## Apresentação
+
+Na primeira visita, depois do "clique para entrar", abre uma página que explica o fichário, com desenhos, funcionalidades e a legenda
+das tags (lida de `data/tags.json`), ao som de um acorde de ré no piano (gravado: Salamander Grand Piano, de Alexander Holm, CC BY 3.0), com contrabaixo. Ele varia a cada vez:
+de sétima, de nona ou com 13, às vezes passando de um a outro, junto ou arpejado, e às vezes com um trinado.
+Quando o acorde termina aparece um botão. Para sair, segure o botão: ele se preenche enquanto soa uma virada de bateria (soltando antes do fim, ela toca de trás para a frente) (Esc sai direto).
+O navegador lembra que ela já foi vista; para rever, abra o endereço com `?apresentacao`.
 
 ## Sons
 
